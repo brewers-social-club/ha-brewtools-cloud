@@ -164,7 +164,7 @@ class PanelBrowserChecks(unittest.TestCase):
           panelTest.card.hass = panelTest.hass;
         }""")
         self.assertEqual(self.calls(), [])
-        self.assertEqual(self.control("main-value").inner_text(), "65.1")
+        self.assertEqual(self.control("main-value").inner_text(), "65,1")
 
     def test_preview_blocks_both_ui_and_direct_submission(self):
         self.page.evaluate("panelTest.card.preview = true")
@@ -254,6 +254,15 @@ class PanelBrowserChecks(unittest.TestCase):
         self.page.evaluate("panelTest.set('target_temperature', '154.4', {min:50,max:194,step:0.1,unit_of_measurement:'°F'})")
         self.control("target-button").click()
         self.control("keypad-input").fill("68,1")
+        self.assertEqual(self.control("keypad-input").input_value(), "68,1")
+        self.control("keypad-input").fill("68.1")
+        self.assertEqual(self.control("keypad-input").input_value(), "68,1")
+        self.page.locator('brewtools-panel-card [data-key=","]').click()
+        self.assertEqual(self.control("keypad-input").input_value(), "68,1")
+        self.control("keypad-input").fill("68")
+        self.page.locator('brewtools-panel-card [data-key=","]').click()
+        self.page.locator('brewtools-panel-card [data-key="1"]').click()
+        self.assertEqual(self.control("keypad-input").input_value(), "68,1")
         self.page.locator('brewtools-panel-card [data-key="OK"]').click()
         self.assertEqual(self.calls(), [{"domain": "number", "service": "set_value", "data": {"entity_id": "number.renamed_target_temperature", "value": 154.58}}])
         self.assertEqual(self.control("target-value").inner_text(), "68")
@@ -261,9 +270,9 @@ class PanelBrowserChecks(unittest.TestCase):
     def test_sensor_source_and_auxiliary_cycle_only_change_display(self):
         self.page.evaluate("panelTest.set('operating_state','Manual control',{active_temperature_source:'pump'})")
         self.assertEqual(self.control("source-name").inner_text(), "POMPE")
-        self.assertEqual(self.control("main-value").inner_text(), "64.8")
+        self.assertEqual(self.control("main-value").inner_text(), "64,8")
         self.control("cycle-button").click()
-        self.assertEqual(self.control("aux-number").inner_text(), "35.2")
+        self.assertEqual(self.control("aux-number").inner_text(), "35,2")
         self.control("cycle-button").click()
         self.assertEqual(self.control("aux-number").inner_text(), "—")
         self.assertEqual(self.calls(), [])

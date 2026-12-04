@@ -241,7 +241,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     const source = this._source();
     this._text("source-name", source === "tank" ? "CUVE" : source === "pump" ? "POMPE" : "SONDE");
     const actual = source ? this._temperature(source + "_temperature") : null;
-    this._text("main-value", actual === null ? "—" : actual.toFixed(1));
+    this._text("main-value", actual === null ? "—" : actual.toFixed(1).replace(".", ","));
     const target = this._temperature("target_temperature_reading") ?? this._temperature("target_temperature");
     this._text("target-value", target === null ? "—" : this._formatTarget(target));
     const mode = this._mode();
@@ -260,7 +260,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     if (this._dialogType === "readings") this._paintReadings();
   }
 
-  _formatTarget(value) { return Number.isInteger(value) ? String(value) : value.toFixed(1); }
+  _formatTarget(value) { return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ","); }
   _paintAuxiliary() {
     const icons = [ICONS.snow, ICONS.mash, ICONS.timer];
     const names = ["Afficher la température de retour", "Afficher la température d’empâtage", "Afficher la minuterie"];
@@ -276,7 +276,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     } else {
       const value = this._temperature(this._aux === 1 ? "return_temperature" : "mash_temperature");
       this._text("aux-caption", this._aux === 1 ? "TEMPÉRATURE RETOUR" : "TEMPÉRATURE EMPÂTAGE");
-      this._text("aux-number", value === null ? "—" : value.toFixed(1));
+      this._text("aux-number", value === null ? "—" : value.toFixed(1).replace(".", ","));
       this._text("aux-unit", "°C");
       this._el("aux-value").title = value === null ? "Sonde absente ou donnée indisponible" : "Température mesurée";
     }
@@ -403,8 +403,8 @@ export class BrewtoolsPanelCard extends HTMLElement {
     const constraints = numberConstraints(this._state(role), role);
     const value = role === "target_temperature" ? this._temperature(role) : stateNumber(this._state(role));
     this._padRole = role;
-    const range = constraints.min + "… " + constraints.max + (role === "target_temperature" ? " °C" : " %");
-    const keys = [["7", ""], ["8", ""], ["9", ""], ["⌫", "muted"], ["4", ""], ["5", ""], ["6", ""], ["C", "muted"], ["1", ""], ["2", ""], ["3", ""], ["OK", "enter"], [".", ""], ["0", "zero"]];
+    const range = this._formatTarget(constraints.min) + "… " + this._formatTarget(constraints.max) + (role === "target_temperature" ? " °C" : " %");
+    const keys = [["7", ""], ["8", ""], ["9", ""], ["⌫", "muted"], ["4", ""], ["5", ""], ["6", ""], ["C", "muted"], ["1", ""], ["2", ""], ["3", ""], ["OK", "enter"], [",", ""], ["0", "zero"]];
     const body = this._heading(range)
       + '<input class="keypad-input" id="keypad-input" aria-label="Valeur du réglage" inputmode="decimal" autocomplete="off">'
       + '<div class="keys">' + keys.map(([label, klass]) => '<button class="key ' + klass + '" data-key="' + label + '">' + label + '</button>').join("") + '</div>'
@@ -415,7 +415,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     input.value = value === null ? "" : this._formatTarget(value);
     let replace = true;
     input.addEventListener("input", () => {
-      input.value = input.value.replace(",", ".").slice(0, 12);
+      input.value = input.value.replace(".", ",").slice(0, 12);
       replace = false;
       input.setAttribute("aria-invalid", "false");
       this._el("pad-error").hidden = true;
@@ -428,7 +428,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
       else if (keyValue === "⌫") input.value = input.value.slice(0, -1);
       else {
         if (replace) input.value = "";
-        if (!(keyValue === "." && input.value.includes("."))) input.value = (input.value + keyValue).slice(0, 6);
+        if (!(keyValue === "," && /[.,]/.test(input.value))) input.value = (input.value + keyValue).slice(0, 6);
       }
       replace = false;
       input.setAttribute("aria-invalid", "false");
@@ -473,12 +473,12 @@ export class BrewtoolsPanelCard extends HTMLElement {
   _paintReadings() {
     for (const role of ["tank_temperature", "pump_temperature", "return_temperature", "mash_temperature"]) {
       const value = this._temperature(role);
-      this._text("info-" + role, value === null ? "—" : value.toFixed(1) + " °C");
+      this._text("info-" + role, value === null ? "—" : value.toFixed(1).replace(".", ",") + " °C");
     }
     const source = this._state("operating_state")?.attributes?.active_temperature_source;
     this._text("info-source", source === "tank" ? "Sonde de régulation : cuve." : source === "pump" ? "Sonde de régulation : pompe." : "Sonde de régulation non indiquée par le Cloud.");
     const firmware = this._state("firmware");
-    this._text("info-firmware", isAvailable(firmware) ? "Firmware " + firmware.state : "Firmware indisponible");
+    this._text("info-firmware", isAvailable(firmware) ? "Version logicielle " + firmware.state : "Version logicielle indisponible");
   }
 
   _keyDown(event) {

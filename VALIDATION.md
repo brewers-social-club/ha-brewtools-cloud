@@ -6,11 +6,17 @@ La version 0.2.0 ajoute le panneau manuel en français sans ajouter de commande 
 
 ## Vérifications du panneau
 
-- **158 tests Python et 113 sous-tests** ont réussi localement avec Home Assistant 2026.12.0 : client, authentification, entités, modèles, enregistrement du frontend et attributs de lecture du panneau.
-- Le workflow `Tests` exécute aussi la suite complète sur Home Assistant 2026.10.4.
-- Les tests JavaScript vérifient la résolution des entités, les appareils multiples, les renommages, les services autorisés, les unités et les valeurs invalides.
-- Les tests de navigateur utilisent exclusivement un serveur local et des états Home Assistant simulés. Ils vérifient les interactions de la carte, l'absence de commande à l'initialisation, la validation tactile, le blocage en cas de perte de connexion, les erreurs et l'absence d'état optimiste. Aucune connexion au matériel n'est utilisée.
-- La démonstration autonome affiche explicitement des données simulées. Les images du panneau montrent ce même type de données.
+| Vérification | Résultat |
+| --- | --- |
+| Home Assistant 2026.10.4, suite complète | **171 tests et 113 sous-tests réussis** : client, authentification, entités, configuration, chargement, frontend et attributs du panneau. |
+| Home Assistant 2026.12.0, client et entités | **158 tests et 113 sous-tests réussis** : client, authentification, modèles, classes d'entités, enregistrement du frontend et attributs de lecture du panneau. |
+| JavaScript | **19 tests réussis** : résolution des entités, appareils multiples, renommages, services autorisés, unités et valeurs invalides. |
+| Carte dans Chrome | **13 tests réussis** : interactions, saisie tactile, commandes et rendu sur grand écran et téléphone. |
+| Intégration et distribution | **hassfest et HACS réussis** dans le workflow `Validate`. |
+
+Les résultats sont publiés dans les workflows [Tests](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml) et [Validate](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/validate.yml). Le parcours complet de configuration est testé avec Home Assistant 2026.10.4 ; il n'est pas déclaré testé avec 2026.12.0.
+
+Les tests de navigateur utilisent exclusivement un serveur local et des états Home Assistant simulés. Ils vérifient l'absence de commande à l'initialisation, la validation tactile, le blocage en cas de perte de connexion, les erreurs et l'absence d'état optimiste. Aucune connexion au matériel n'est utilisée. Les [captures du panneau](docs/images/) proviennent de ces tests, avec des données simulées. La démonstration autonome indique également explicitement qu'elle utilise des données simulées.
 
 Les tests de frontend sont lancés avec :
 

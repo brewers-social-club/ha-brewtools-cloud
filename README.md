@@ -56,7 +56,7 @@ dans le répertoire de configuration de Home Assistant. Le résultat doit être 
 /config/custom_components/brewtools_cloud/manifest.json
 ```
 
-Les autres fichiers Python et le dossier `translations` doivent se trouver à côté de `manifest.json`. Utilisez votre accès habituel aux fichiers Home Assistant : partage réseau, Studio Code Server ou SSH. Avec Home Assistant Container, `/config` désigne le dossier de configuration monté dans le conteneur.
+Conservez toute l’arborescence : les fichiers Python et les dossiers `frontend`, `translations` et `brand` doivent se trouver à côté de `manifest.json`. Copiez **tout le dossier `frontend`**, y compris ses sous-dossiers, pour installer la carte de pilotage et sa police. Utilisez votre accès habituel aux fichiers Home Assistant : partage réseau, Studio Code Server ou SSH. Avec Home Assistant Container, `/config` désigne le dossier de configuration monté dans le conteneur.
 
 Il n’y a pas d’application complémentaire à installer, de broker MQTT à configurer ni de bloc YAML à ajouter.
 
@@ -80,6 +80,10 @@ Les autres appareils Brewtools, notamment les systèmes FCS, ne sont pas déclar
 
 La version **0.2.0** inclut une carte de pilotage **entièrement en français**, inspirée du style de l’écran physique du B150 : fond sombre, grandes températures, commandes bleues, voyants verts et curseurs de chauffe et de pompe. Elle est consacrée au **fonctionnement manuel** de la cuve.
 
+![Panneau de pilotage Brewtools en français](docs/images/brewtools-panel-desktop.png)
+
+*Capture du rendu réel de la carte, avec des données simulées.*
+
 Après la mise à jour, **redémarrez Home Assistant et actualisez le navigateur**. La carte est chargée automatiquement par l’intégration ; ajoutez-la depuis l’éditeur de votre tableau de bord ou avec cette configuration :
 
 ```yaml
@@ -88,7 +92,7 @@ type: custom:brewtools-panel-card
 
 Lorsqu’un seul B150 est configuré, la carte retrouve ses entités automatiquement, même si leurs noms ont été personnalisés. Pour plusieurs appareils, sélectionnez celui à afficher dans l’éditeur de la carte.
 
-Le [guide du tableau de bord](docs/DASHBOARD.md) décrit les commandes, les options et l’installation. Une [vue complète prête à copier](dashboards/brewtools.yaml) affiche le panneau sur toute la largeur.
+Le [guide du tableau de bord](docs/DASHBOARD.md) décrit les commandes, les options et l’installation. Une [vue complète prête à copier](dashboards/brewtools.yaml) affiche le panneau sur toute la largeur. Pour essayer l’interface, téléchargez la [démo autonome](docs/preview/brewtools-panel-demo.html), puis ouvrez le fichier HTML dans votre navigateur : toutes ses données et commandes sont simulées.
 
 ## Première utilisation
 

@@ -4,6 +4,12 @@ La carte **Brewtools** est incluse à partir de la version **0.2.0** de l’int�
 
 Elle est consacrée au **fonctionnement manuel**. Les trois régulations de chauffe — **Auto**, **Empâtage** et **Manuel** — restent disponibles à l’intérieur de ce fonctionnement manuel.
 
+![Panneau Brewtools en français, vue ordinateur](images/brewtools-panel-desktop.png)
+
+*Capture du rendu réel de la carte, avec des données simulées. Un [aperçu sur mobile](images/brewtools-panel-mobile.png) est également disponible.*
+
+Pour essayer l’interface, téléchargez la [démo autonome](preview/brewtools-panel-demo.html), puis ouvrez le fichier HTML dans votre navigateur. Ses données et commandes sont simulées ; elle fonctionne sans Home Assistant.
+
 ## Installation rapide
 
 1. Installez ou mettez à jour l’intégration **Brewtools Cloud** vers la version **0.2.0** ou suivante.
@@ -13,6 +19,8 @@ Elle est consacrée au **fonctionnement manuel**. Les trois régulations de chau
 5. Si un seul B150 est configuré, conservez la détection automatique. Pour plusieurs appareils, choisissez celui à afficher dans l’éditeur de la carte, puis enregistrez.
 
 La carte et sa police sont livrées avec l’intégration et chargées automatiquement au démarrage de celle-ci. L’installation ne demande aucune autre carte personnalisée ni ajout manuel de ressource.
+
+Pour une [installation manuelle](../README.md#installation-manuelle), copiez l’intégralité de `custom_components/brewtools_cloud`, en conservant **tout le dossier `frontend` et ses sous-dossiers**. Ils contiennent les fichiers de la carte et sa police.
 
 ### Configuration minimale en YAML
 
@@ -70,17 +78,20 @@ Le panneau ne propose pas de démarrage de recette ou de départ différé.
 
 ## Options de la carte
 
-Les options peuvent être réglées dans l’éditeur visuel ou dans le YAML de la carte.
+Les options courantes se règlent dans l’éditeur visuel ou dans le YAML de la carte. La correspondance avancée `entities` se configure uniquement en YAML.
 
 | Option | Valeur par défaut | Utilisation |
 | --- | --- | --- |
 | `type` | Obligatoire | Toujours `custom:brewtools-panel-card`. |
 | `device_id` | Détection automatique | Identifiant de l’appareil **dans Home Assistant**, à préciser lorsqu’il existe plusieurs B150. Utilisez le sélecteur de l’éditeur pour le renseigner. |
-| `name` | Nom de l’appareil | Nom facultatif affiché par la carte. |
+| `name` | `B150 PRO` | Nom facultatif utilisé dans le bandeau d’état. |
 | `show_status` | `true` | Affiche le bandeau d’état ; `false` le masque. |
 | `primary_sensor` | `auto` | `auto` suit la sonde active de régulation ; `tank` affiche la cuve ; `pump` affiche la pompe. |
+| `entities` | Aucune correspondance manuelle | Option avancée : correspondance entre rôles et identifiants d’entités du B150 sélectionné. La détection automatique suffit dans l’usage courant. |
 
 `primary_sensor` modifie uniquement **la température présentée par la carte**. Ce choix ne change pas la sonde utilisée par le régulateur du B150.
+
+En mode `auto`, une sonde active non renseignée s’affiche comme inconnue ; la carte ne choisit pas arbitrairement la température de la cuve.
 
 Exemple avec un nom personnalisé :
 
@@ -116,6 +127,6 @@ Si la confirmation manque, Home Assistant signale un résultat incertain et actu
 
 Le panneau reprend les codes visuels de l’écran Pro et de la référence fournie pour ce projet. Les valeurs et commandes sont rendues par la carte et reliées aux entités Home Assistant ; le tableau de bord n’utilise pas une photographie de l’écran comme fond.
 
-La typographie **Teko** est distribuée sous **SIL Open Font License 1.1**. Sa licence accompagne les fichiers de police livrés avec l’intégration. Ce choix reproduit l’esprit condensé de l’affichage ; il n’identifie pas la police originale du firmware Brewtools.
+La typographie **Teko** est distribuée sous **SIL Open Font License 1.1**. Sa [licence](../custom_components/brewtools_cloud/frontend/assets/OFL.txt) accompagne les fichiers de police livrés avec l’intégration. Ce choix reproduit l’esprit condensé de l’affichage ; il n’identifie pas la police originale du firmware Brewtools.
 
 Références : [contrôle BTOS Pro](https://docs.brewtools.com/brewing/pro-series-brewing-system/control-system), [police Teko et sa licence](https://github.com/google/fonts/tree/main/ofl/teko).
