@@ -1,4 +1,36 @@
-# Validation de Brewtools Cloud 0.2.2
+# Validation de Brewtools Cloud 0.2.3
+
+Date : **4 décembre 2026**.
+
+La version 0.2.3 ajoute un chargement bloquant pendant les commandes du panneau et un blueprint optionnel de notification sur l'autorisation distante. Les **23 entités** et les méthodes de commande Cloud de la version 0.2.2 sont conservées. Aucune commande physique n'a été envoyée pendant ce travail.
+
+## Chargement du panneau
+
+Les tests vérifient le blocage immédiat des clics, du clavier et des doubles envois, l'accès aux éléments extérieurs par Tab, ainsi que l'attente du succès du service et du retour effectivement affiché dans les deux ordres d'arrivée. Ils couvrent une valeur cible avec une ancienne télémétrie, les changements sans rapport, une valeur déjà actuelle, l'absence de `last_seen`, le changement d'appareil et la sonde de régulation indépendante de la préférence d'affichage.
+
+La consigne est comparée avec le même arrondi que le texte affiché, y compris les retours en Fahrenheit. Les délais de service et d'affichage sont testés avec l'horloge simulée du navigateur. Les erreurs, les résultats tardifs, une déconnexion et le retrait/réinsertion de la carte ne provoquent aucun renvoi automatique. Si le service reste en cours après le délai d'interface, le verrou des nouvelles commandes est conservé.
+
+| Vérification | Résultat |
+| --- | --- |
+| Home Assistant 2026.10.4, suite complète | **211 tests et 130 sous-tests réussis**. |
+| Home Assistant 2026.12.0, client, modèles, entités et frontend | **198 tests et 130 sous-tests réussis**. |
+| JavaScript | **20 tests réussis**. |
+| Carte dans Chrome | **22 tests réussis**. |
+| Distribution | **HACS et hassfest réussis**. |
+
+Résultats du code de cette version : [Tests](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/runs/47384791210) et [Validate](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/runs/47384791688). Les captures de chargement [ordinateur](docs/images/brewtools-panel-loading-desktop.png) et [mobile](docs/images/brewtools-panel-loading-mobile.png) proviennent de ce passage dans Chrome et ont été vérifiées visuellement. Les états et commandes sont simulés ; le navigateur de test n'accède à aucun service extérieur.
+
+## Autorisation distante et notification
+
+Une lecture du DOM authentifié du B150 V2.2.1 a confirmé uniquement le champ `isRemoteControlActivated`. L'inventaire des champs ne fournit pas d'échéance ou de durée restante de l'autorisation. Aucune action de renouvellement n'a été identifiée dans les commandes du tableau de bord inspecté. La limite de 48 heures rapportée par l'utilisateur n'est donc pas transformée en compte à rebours depuis le démarrage de Home Assistant.
+
+Le [blueprint de notification](blueprints/automation/brewtools_remote_control.yaml) a passé **8 tests locaux sous Home Assistant 2026.12.0**, avec les véritables schémas de blueprint et d'automatisation et le véritable moteur d'automatisation. Les états, services de notification et progression de l'horloge sont simulés. Le délai de 30 secondes, les changements d'attributs seuls, l'annulation sur état inconnu ou indisponible, le démarrage, la reconnexion et la suppression de la notification au retour de l'autorisation sont couverts. Ces huit contrôles locaux sont distincts des suites CI ci-dessus.
+
+Le rappel n'est activé qu'après import et création d'une automatisation. Il ne renouvelle aucune autorisation et n'envoie aucune commande au Brewtools. Son premier essai sur l'instance de l'utilisateur reste à effectuer après installation.
+
+---
+
+# Validation historique de Brewtools Cloud 0.2.2
 
 Date : **4 décembre 2026**.
 

@@ -91,7 +91,7 @@ Si le service renvoie une erreur ou si son retour tarde trop, le panneau l’exp
 
 ![Indicateur de chargement pendant une commande Brewtools](images/brewtools-panel-loading-desktop.png)
 
-*Rendu de la carte avec des données et commandes simulées.*
+*Rendu de la carte avec des données et commandes simulées. Un [aperçu du chargement sur mobile](images/brewtools-panel-loading-mobile.png) est également disponible.*
 
 ## Autorisation de commande distante
 
