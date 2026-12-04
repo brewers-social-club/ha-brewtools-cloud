@@ -21,7 +21,7 @@ h1{font-size:27px;font-weight:500;letter-spacing:-.7px;margin:0}h1 span{color:#9
 <body><main>
 <header><div><div class="eyebrow">BREWERS SOCIAL CLUB</div><h1>Brewtools <span>/</span> Pilotage manuel</h1></div><div class="demo-tag">Démonstration · données simulées</div></header>
 <div class="panel-stage"><brewtools-panel-card></brewtools-panel-card></div>
-<div class="tools"><p>Touche la consigne, le mode de régulation ou un pourcentage. Les boutons et les curseurs fonctionnent ici avec une cuve simulée.</p><div><button id="connection">Simuler une déconnexion</button></div></div>
+<div class="tools"><p>Touche Cuve ou Pompe pour choisir la sonde de régulation, puis la consigne, le mode ou un pourcentage pour les régler. Les commandes agissent ici sur une cuve simulée.</p><div><button id="connection">Simuler une déconnexion</button></div></div>
 <p class="notice">Aperçu de la carte Home Assistant. Aucun compte Brewtools ni appareil réel n’est connecté à cette démonstration.</p>
 </main>
 <script type="module">
@@ -37,6 +37,7 @@ const roles = {
   heater_active:["binary_sensor","heater_active"],pump_active:["binary_sensor","pump_active"],timer_running:["binary_sensor","timer_running"],
   target_temperature:["number","target_temperature"],heater_percentage:["number","heater_percentage"],
   pump_percentage:["number","pump_percentage"],heater:["switch","heater"],pump:["switch","pump"],heater_mode:["select","heater_mode"],
+  active_temperature_sensor:["select","active_temperature_sensor"],
 };
 const map = {}, entities = {}, states = {};
 for (const [role,[domain,key]] of Object.entries(roles)) {
@@ -56,6 +57,7 @@ for (const role of ["online","remote_control_enabled","heater_active","pump_acti
 set("timer_running","on",{remaining_seconds:754});
 set("operating_state","Manual control",{heater_control_mode:"auto",active_temperature_source:"tank",timer_remaining_seconds:754,current_window:2});
 set("heater_mode","auto",{options:["auto","mash","manual"]});
+set("active_temperature_sensor","tank",{options:["tank","pump"]});
 set("firmware","V2.2.1");
 set("last_seen",new Date().toISOString());
 set("recipe","unknown");
@@ -78,7 +80,10 @@ const hass = {
       const active=service==="turn_on";
       set(role,active?"on":"off");
       set(role+"_active",active?"on":"off");
-    } else if (domain==="select") {
+    } else if (domain==="select" && role==="active_temperature_sensor") {
+      set("active_temperature_sensor",data.option);
+      set("operating_state","Manual control",{active_temperature_source:data.option});
+    } else if (domain==="select" && role==="heater_mode") {
       set("heater_mode",data.option);
       set("operating_state","Manual control",{heater_control_mode:data.option});
     }
@@ -89,7 +94,7 @@ const hass = {
 function sync() {
   set("heater_percentage",!online || states[map.heater_mode].state!=="manual" ? "unavailable" : states[map.heater_percentage_reading].state);
   if (!online) {
-    for (const role of ["target_temperature","pump_percentage","heater","pump","heater_mode"]) set(role,"unavailable");
+    for (const role of ["target_temperature","pump_percentage","heater","pump","heater_mode","active_temperature_sensor"]) set(role,"unavailable");
   }
   hass.states={...states};
   card.hass=hass;
@@ -104,6 +109,7 @@ document.querySelector("#connection").onclick=() => {
     set("pump_percentage",states[map.pump_percentage_reading].state);
     set("heater",states[map.heater_active].state);set("pump",states[map.pump_active].state);
     set("heater_mode",states[map.operating_state].attributes.heater_control_mode);
+    set("active_temperature_sensor",states[map.operating_state].attributes.active_temperature_source);
     set("last_seen",new Date().toISOString());
   }
   document.querySelector("#connection").textContent=online?"Simuler une déconnexion":"Reconnecter la cuve";

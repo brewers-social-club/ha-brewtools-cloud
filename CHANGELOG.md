@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.2 — 2026-12-04
+
+### Sonde de régulation Cuve / Pompe
+
+- Nouveau sélecteur Home Assistant **Sonde de régulation**, avec les options `tank` et `pump` : **23 entités**, dont 7 commandes.
+- Choix direct dans le panneau en cliquant sur le libellé CUVE/POMPE : **Cuve (Tank)** ou **Pompe (Pump)**.
+- La commande reprend les actions observées du Cloud, `onTankCardClick` ou `onPumpCardClick`, sans supposer de correspondance numérique non documentée.
+- La source déjà sélectionnée ne déclenche aucun envoi. Une source inconnue ou incohérente ne peut pas être changée depuis l’intégration.
+- Un changement est confirmé seulement après une nouvelle télémétrie, une source affichée conforme et un identifiant de sonde corroboré ayant effectivement changé. Aucun affichage optimiste ni renvoi automatique.
+- Le choix de température affichée (`primary_sensor`) demeure indépendant ; le panneau indique la sonde de régulation lorsqu’elle diffère de la sonde affichée.
+- Le chargement Lovelace corrigé en 0.2.1 est conservé.
+
 ## 0.2.1 — 2026-12-04
 
 ### Chargement de la carte dans Home Assistant

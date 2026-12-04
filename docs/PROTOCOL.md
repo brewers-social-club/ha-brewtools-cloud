@@ -2,7 +2,7 @@
 
 ## Périmètre et niveau de validation
 
-Ce document décrit l’interface utilisée par la version **0.1.0** de l’intégration. Les observations datent du **4 décembre 2026** et concernent le tableau de bord d’un **B150 Pro, firmware V2.2.1**.
+Ce document décrit l’interface utilisée par la version **0.2.2** de l’intégration. Les observations datent du **4 décembre 2026** et concernent le tableau de bord d’un **B150 Pro, firmware V2.2.1**.
 
 Il s’agit du protocole interne de l’application web Brewtools Cloud, avec une session Laravel et des composants Livewire. **Ce document n’est pas une spécification publiée par Brewtools.** La prise en charge est volontairement limitée aux éléments observés dans cette interface.
 
@@ -20,7 +20,7 @@ Les routes de lecture, la structure des pages et les liaisons de commandes de l�
 | `config_flow.py` | Connexion dans l’interface HA, choix du système, réauthentification et options. |
 | `diagnostics.py` | Export limité à une liste de renseignements techniques non sensibles. |
 
-La version 0.1.0 utilise des lectures HTTP périodiques. L’application web comporte aussi un transport temps réel Laravel Echo/Reverb, mais cette intégration ne s’abonne pas à ses canaux WebSocket.
+L’intégration utilise des lectures HTTP périodiques. L’application web comporte aussi un transport temps réel Laravel Echo/Reverb, mais cette intégration ne s’abonne pas à ses canaux WebSocket.
 
 ## Origine et routes
 
@@ -101,7 +101,15 @@ Le parseur ne transforme pas un nouvel appareil ou un nouveau format en compatib
 | `recipeName` | Recette courante | Valeur absente ou vide : inconnue ; entité désactivée par défaut. |
 | `timerIsRunning` | Minuterie en cours | Booléen ou entier `0`/`1`. |
 
-`timerTimeMinutes`, `timerTimeSeconds`, `currentStageText` et `activeTemperatureSensor` ont également été observés mais ne sont pas exposés comme commandes. La sélection de sonde n’est pas implémentée.
+`timerTimeMinutes` et `timerTimeSeconds` alimentent la minuterie en lecture seule. `currentStageText` n’est pas exposé comme commande.
+
+### Sonde de régulation
+
+La source est lue dans les cellules `wire:key="temp-card-tank"` et `wire:key="temp-card-pump"` : le libellé de la sonde active porte les classes `fcs-label fcs-pill`. La lecture exige une seule source active.
+
+`activeTemperatureSensor` est présent dans les propriétés du composant et dans `deviceSnapshot`. Ces deux valeurs sont relevées séparément avant toute fusion : elles doivent être des entiers non booléens identiques pour corroborer la source lue dans le DOM. Le cas Tank avec la valeur `0` a été observé. Aucune valeur numérique n’est attribuée arbitrairement à Pump et aucune valeur d’enum n’est envoyée par la commande.
+
+La cellule Tank porte `wire:click="onTankCardClick"` et la cellule Pump porte `wire:click="onPumpCardClick"`, sans paramètres. L’interface indique « Click to change sensor » pour la cellule inactive et propose l’édition de consigne sur la cellule active. Pour cette raison, une demande portant sur la source déjà active est traitée sans POST.
 
 Les valeurs manquantes, non numériques ou non finies ne deviennent jamais zéro par défaut. Le réglage de pourcentage ne doit pas être converti en consommation électrique mesurée.
 
@@ -109,7 +117,7 @@ Les valeurs manquantes, non numériques ou non finies ne deviennent jamais zéro
 
 Une commande doit satisfaire simultanément les conditions suivantes :
 
-| Condition | Règle de la version 0.1.0 |
+| Condition | Règle de la version 0.2.2 |
 | --- | --- |
 | Option HA | `enable_control` activée ; valeur initiale vraie. |
 | Lecture Cloud | Dernière mise à jour réussie. |
@@ -119,6 +127,7 @@ Une commande doit satisfaire simultanément les conditions suivantes :
 | Fonctionnement | `currentWindow == 2`. |
 | Réglage de chauffe en % | En plus, `heaterControlMode == 2`. |
 | Consigne de température | En plus, unité Celsius reconnue. |
+| Sélection de sonde | En plus, source actuelle identifiée dans le DOM et corroborée par les deux champs de télémétrie. |
 
 Ces règles existent dans les entités et sont recontrôlées à partir d’un état relu immédiatement avant l’écriture. L’intégration ne commande pas l’activation ou la prolongation de l’autorisation distante et ne restaure aucune sortie après un redémarrage.
 
@@ -134,6 +143,8 @@ La liste des commandes est fermée : aucun nom de méthode arbitraire ne peut ê
 | `pump_percentage` | `setPumpPercentage` | Pourcentage sous forme de chaîne, par exemple `["50"]` | Entier de 0 à 100. |
 | `heater_mode` | `setHeaterControlMode` | `[0]`, `[1]` ou `[2]` | Auto, Empâtage, Manuel. |
 | `target_temperature` | `saveSetting` | `["temperatureSetpoint", "65.0"]` | 10 à 90 °C, pas de 0,1. |
+| `active_temperature_sensor` = `tank` | `onTankCardClick` | `[]` | Source connue ; aucun envoi si déjà Tank. |
+| `active_temperature_sensor` = `pump` | `onPumpCardClick` | `[]` | Source connue ; aucun envoi si déjà Pump. |
 
 L’enveloppe suit le client Livewire de la page. Exemple de structure avec données fictives :
 
@@ -169,6 +180,8 @@ Le POST utilise le type JSON, le CSRF de la page et l’en-tête `X-Livewire`. L
 7. La confirmation exige un appareil encore en ligne, une valeur conforme et un `lastDataReceivedAt` strictement plus récent que celui lu avant l’action.
 
 Un HTTP 200 ou la simple modification du snapshot de réponse ne suffit donc pas à valider le matériel. L’état HA n’est publié comme réussi qu’après cette confirmation. Une incertitude remonte à Home Assistant et provoque une nouvelle lecture, **sans renvoyer la commande**.
+
+Pour un changement de sonde réellement envoyé, la confirmation exige en plus que la source DOM corresponde au choix demandé, que les deux entiers de sonde soient corroborés et que cet identifiant diffère de celui relevé avant l’envoi. Une pastille cible accompagnée d’anciens identifiants ne suffit pas, même si une autre télémétrie fait avancer l’horodatage.
 
 Un délai dépassé peut laisser une commande appliquée mais non confirmée. L’intégration ne promet pas d’annuler une telle commande : elle indique l’incertitude pour permettre à l’utilisateur de vérifier l’état réel.
 

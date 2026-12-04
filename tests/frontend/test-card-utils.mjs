@@ -17,10 +17,13 @@ const mapping = {
   heater_mode: "select.custom_mode", target_temperature: "number.custom_target",
   heater_percentage: "number.custom_heat_percent", pump_percentage: "number.custom_pump_percent",
   online: "binary_sensor.custom_online", remote_control_enabled: "binary_sensor.custom_remote",
+  active_temperature_sensor: "select.custom_regulation_sensor", operating_state: "sensor.custom_operating_state",
 };
 const controlStates = () => ({
   [mapping.heater]: state("off"), [mapping.pump]: state("on"),
   [mapping.heater_mode]: state("manual", { options: ["auto", "mash", "manual"] }),
+  [mapping.active_temperature_sensor]: state("tank", { options: ["tank", "pump"] }),
+  [mapping.operating_state]: state("Manual control", { current_window: 2, active_temperature_source: "tank" }),
   [mapping.target_temperature]: state("68", { min: 10, max: 90, step: 0.1, unit_of_measurement: "°C" }),
   [mapping.heater_percentage]: state("29", { min: 0, max: 100, step: 1, unit_of_measurement: "%" }),
   [mapping.pump_percentage]: state("65", { min: 0, max: 100, step: 1, unit_of_measurement: "%" }),
@@ -28,11 +31,13 @@ const controlStates = () => ({
 });
 
 test("the role contract keeps reported values distinct from writable settings", () => {
-  assert.equal(Object.keys(ENTITY_ROLES).length, 22);
+  assert.equal(Object.keys(ENTITY_ROLES).length, 23);
   assert.equal(ENTITY_ROLES.target_temperature.domain, "number");
   assert.equal(ENTITY_ROLES.target_temperature_reading.domain, "sensor");
   assert.equal(ENTITY_ROLES.heater.writable, true);
   assert.equal(ENTITY_ROLES.heater_active.writable, false);
+  assert.equal(ENTITY_ROLES.active_temperature_sensor.domain, "select");
+  assert.equal(ENTITY_ROLES.active_temperature_sensor.writable, true);
 });
 
 test("renamed entities resolve by device and translation key, not French names", () => {
@@ -181,6 +186,39 @@ test("unavailable controls, missing states and lost authorization prevent all wr
   }
 });
 
+test("regulation sensor selection accepts only its own options in the manual device window", () => {
+  const states = controlStates();
+  assert.deepEqual(buildServiceCall("active_temperature_sensor", "pump", states, mapping), {
+    domain: "select", service: "select_option",
+    data: { entity_id: mapping.active_temperature_sensor, option: "pump" },
+  });
+  for (const value of ["auto", "manual", "Pump", "pump; heater", 1, true, null]) {
+    assert.throws(() => buildServiceCall("active_temperature_sensor", value, states, mapping), errorCode("invalid_value"));
+  }
+  states[mapping.heater_mode].attributes.options.push("tank");
+  assert.throws(() => buildServiceCall("heater_mode", "tank", states, mapping), errorCode("invalid_value"));
+  states[mapping.active_temperature_sensor].attributes.options = ["tank"];
+  assert.throws(() => buildServiceCall("active_temperature_sensor", "pump", states, mapping), errorCode("invalid_value"));
+  for (const value of ["unknown", "unavailable", "other", ""]) {
+    const data = controlStates();
+    data[mapping.active_temperature_sensor].state = value;
+    assert.throws(() => buildServiceCall("active_temperature_sensor", "pump", data, mapping), errorCode("control_unavailable"));
+  }
+  for (const value of [0, 1, 3, "2", null, undefined]) {
+    const data = controlStates();
+    data[mapping.operating_state].attributes.current_window = value;
+    assert.throws(() => buildServiceCall("active_temperature_sensor", "pump", data, mapping), errorCode("control_unavailable"));
+  }
+  for (const flag of ["online", "remote_control_enabled"]) {
+    const data = controlStates();
+    data[mapping[flag]].state = "off";
+    assert.throws(() => buildServiceCall("active_temperature_sensor", "pump", data, mapping), errorCode("control_unavailable"));
+  }
+  const missing = controlStates();
+  delete missing[mapping.operating_state];
+  assert.throws(() => buildServiceCall("active_temperature_sensor", "pump", missing, mapping), errorCode("control_unavailable"));
+});
+
 test("services reject forged entity domains and malformed IDs", () => {
   for (const entityId of ["script.anything", "switch.x, switch.y", "switch.x\n", "switch.x/../../other"]) {
     assert.throws(() => buildServiceCall("heater", true, controlStates(), { ...mapping, heater: entityId }), errorCode("missing_control"));
@@ -236,5 +274,6 @@ test("constructing service calls does not mutate states or optimistically change
   const before = structuredClone(states);
   buildServiceCall("heater", true, states, mapping);
   buildServiceCall("pump_percentage", 20, states, mapping);
+  buildServiceCall("active_temperature_sensor", "pump", states, mapping);
   assert.deepEqual(states, before);
 });

@@ -4,7 +4,7 @@
 [![Tests](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml/badge.svg)](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml)
 [![Licence MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Version 0.2.1 — intégration communautaire expérimentale pour le Brewtools B150 Pro.**
+**Version 0.2.2 — intégration communautaire expérimentale pour le Brewtools B150 Pro.**
 
 Projet open source de [Brewers Social Club](https://github.com/brewers-social-club), sous [licence MIT](LICENSE).
 
@@ -12,7 +12,7 @@ Cette intégration ajoute dans Home Assistant les températures, l’état de la
 
 Elle repose sur l’interface web interne de [Brewtools Cloud](https://brewtools.cloud), observée le **4 décembre 2026 sur un B150 Pro équipé du firmware V2.2.1**. Cette interface n’est pas une API publique documentée : une modification du site Brewtools peut nécessiter une mise à jour de l’intégration.
 
-Le parcours complet de configuration et les 22 entités ont été testés avec **Home Assistant 2026.10.4**. Le client et les entités ont également été vérifiés avec **Home Assistant 2026.12.0**. La lecture de la page réelle et les formats de commandes ont été étudiés ; **aucune commande de chauffe ou de pompe n’a été exécutée pendant le développement**. L’installation et les commandes n’ont pas encore été validées de bout en bout sur l’instance Home Assistant de l’utilisateur. Le détail des vérifications figure dans [VALIDATION.md](VALIDATION.md).
+Le parcours complet de configuration et les entités sont testés avec **Home Assistant 2026.10.4**. Le client et les entités sont également vérifiés avec **Home Assistant 2026.12.0**. La lecture de la page réelle et les formats de commandes ont été étudiés ; **aucune commande physique n’a été exécutée pendant le développement**. L’utilisateur a confirmé le fonctionnement du panneau après la version 0.2.1 ; les nouvelles commandes de sélection de sonde restent à valider de bout en bout sur son installation. Le détail des vérifications figure dans [VALIDATION.md](VALIDATION.md).
 
 ## Installation rapide avec HACS ou Marketplace
 
@@ -96,6 +96,8 @@ Lorsqu’un seul B150 est configuré, la carte retrouve ses entités automatique
 
 Le [guide du tableau de bord](docs/DASHBOARD.md) décrit les commandes, les options et l’installation. Une [vue complète prête à copier](dashboards/brewtools.yaml) affiche le panneau sur toute la largeur. Pour essayer l’interface, téléchargez la [démo autonome](docs/preview/brewtools-panel-demo.html), puis ouvrez le fichier HTML dans votre navigateur : toutes ses données et commandes sont simulées.
 
+Depuis la version **0.2.2**, cliquez sur le libellé **CUVE / POMPE** au-dessus de la grande température pour choisir la **sonde de régulation** : **Cuve (Tank)** ou **Pompe (Pump)**. Ce choix est transmis au B150 pour la température comparée à sa consigne en régulation Auto ou Empâtage. L’état affiché suit le retour de l’appareil. L’option de carte `primary_sensor` reste une préférence d’affichage indépendante.
+
 ## Première utilisation
 
 Ouvrez l’appareil correspondant à votre B150 dans l’intégration **Brewtools Cloud** de Home Assistant et vérifiez les températures et la dernière réception de données.
@@ -106,7 +108,7 @@ Les commandes sont activées par défaut dans les options de l’intégration. E
 
 Le premier essai de commande doit se faire en présence de la cuve, avec son état visible. Un redémarrage de Home Assistant ne réactive pas la chauffe ou la pompe et ne rétablit pas leurs anciennes valeurs.
 
-## Les 22 entités
+## Les 23 entités
 
 Les identifiants complets d’entité sont attribués par Home Assistant selon le nom de l’appareil, la langue et les éventuels renommages. Les clés ci-dessous identifient les fonctions ; ce ne sont pas des identifiants d’entité à recopier dans une automatisation.
 
@@ -140,7 +142,7 @@ Un réglage de chauffe à **29 % peut rester affiché alors que la chauffe est a
 
 `online`, `remote_control_enabled`, `firmware` et `last_seen` sont classés comme diagnostics. **Seule l’entité `recipe` est désactivée par défaut** ; le classement « diagnostic » ne désactive pas les autres.
 
-### 6 commandes
+### 7 commandes
 
 | Type | Clé | Valeurs acceptées |
 | --- | --- | --- |
@@ -150,6 +152,7 @@ Un réglage de chauffe à **29 % peut rester affiché alors que la chauffe est a
 | Nombre | `heater_percentage` | De 0 à 100 %, par pas de 1 ; seulement en régulation de chauffe manuelle. |
 | Nombre | `pump_percentage` | De 0 à 100 %, par pas de 1. |
 | Sélection | `heater_mode` | Auto, Empâtage ou Manuel. |
+| Sélection | `active_temperature_sensor` | Cuve (`tank`) ou Pompe (`pump`) comme sonde de régulation. |
 
 Le **mode de fonctionnement manuel de la cuve** et le **mode de régulation de chauffe Manuel** sont deux réglages distincts. Le premier autorise les commandes de cette intégration. Le second permet en plus de modifier directement le pourcentage de chauffe.
 
@@ -161,7 +164,7 @@ Ouvrez les options de l’entrée **Brewtools Cloud** dans **Paramètres → App
 
 | Option | Valeur initiale | Effet |
 | --- | --- | --- |
-| Activer les commandes Home Assistant | Activé | Active les interrupteurs, nombres et sélection lorsque le B150 autorise le contrôle. Désactiver cette option conserve la lecture. |
+| Activer les commandes Home Assistant | Activé | Active les interrupteurs, nombres et sélections lorsque le B150 autorise le contrôle. Désactiver cette option conserve la lecture. |
 | Intervalle de lecture | 20 secondes | Réglable de 10 à 120 secondes. Un même cycle actualise toutes les entités de l’appareil. |
 
 Les options rechargent l’intégration. Il n’y a pas de restauration automatique des sorties à ce rechargement.
@@ -176,12 +179,13 @@ Avant chaque commande, l’intégration recharge l’état et le document signé
 
 Si la confirmation manque, Home Assistant signale un résultat incertain et actualise l’état. La commande a éventuellement été appliquée sans que sa confirmation ait été reçue ; vérifiez la cuve et les valeurs remontées avant de la relancer manuellement. Il n’y a pas de répétition automatique de cette commande.
 
-## Limites de la version 0.2.1
+## Limites de la version 0.2.2
 
 - **Celsius uniquement.** Une unité inconnue rend les températures et la consigne indisponibles ; aucune conversion de format Brewtools non vérifié n’est supposée.
 - **Commandes en fonctionnement manuel uniquement.** La lecture demeure possible dans les autres modes si les champs sont présents.
 - **Pas de consigne supérieure à 90 °C.** Cette borne reprend le contrôle de consigne observé ; le mode de régulation manuelle reste une fonction distincte.
-- Pas de démarrage de recette, de départ différé, de sélection de sonde, de calibration ou de mise à jour du firmware depuis cette intégration.
+- Sélection de sonde de régulation limitée à **Cuve / Pompe** ; les sondes Retour et Empâtage sont consultables.
+- Pas de démarrage de recette, de départ différé, de calibration ou de mise à jour du firmware depuis cette intégration.
 - Pas de fonctionnement local autonome : le transport de cette version passe par Brewtools Cloud.
 - Les versions de Home Assistant antérieures à 2026.10.4 et les autres modèles Brewtools ne sont pas annoncés comme validés.
 

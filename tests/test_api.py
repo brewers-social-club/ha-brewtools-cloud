@@ -36,11 +36,15 @@ def snapshot(**changes):
     return result
 
 
-def render(value):
+def render(value, *, source=None):
     raw = json.dumps(value, indent=2, ensure_ascii=False)
+    selected_card = (
+        f'<div wire:key="temp-card-{source}"><span class="fcs-label fcs-pill">{source} °C</span></div>'
+        if source is not None else ""
+    )
     document = (
         '<html><meta content="fixture-csrf-token" name="csrf-token">'
-        f'<div wire:snapshot="{html.escape(raw, quote=True)}"></div>'
+        f'<div wire:snapshot="{html.escape(raw, quote=True)}">{selected_card}</div>'
         '<script data-update-uri="/livewire/update"></script></html>'
     )
     return document, raw
@@ -320,6 +324,9 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
             ("target_temperature", 68.15), ("target_temperature", "68.0"),
             ("heater_percentage", True), ("target_temperature", float("nan")),
             ("pump_percentage", float("inf")),
+            ("active_temperature_sensor", "return"), ("active_temperature_sensor", "Pump"),
+            ("active_temperature_sensor", 0), ("active_temperature_sensor", True),
+            ("active_temperature_sensor", None),
         ):
             with self.subTest(command=command, value=value):
                 client, session = self.client()
@@ -327,6 +334,89 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
                     await client.async_command(DEVICE, command, value)
                 self.assertEqual(session.gets, [])
                 self.assertEqual(session.posts, [])
+
+    async def test_regulation_source_uses_observed_card_clicks_without_enum_mapping(self):
+        # 37 is deliberately a synthetic opaque value, not a claim that Pump=37.
+        # The command sends the observed method name and never a numeric mapping.
+        for current_source, target_source, initial_token, new_token, method in (
+            ("tank", "pump", 0, 37, "onPumpCardClick"),
+            ("pump", "tank", 37, 0, "onTankCardClick"),
+        ):
+            with self.subTest(target=target_source):
+                before = snapshot(activeTemperatureSensor=initial_token)
+                before["data"]["deviceSnapshot"][0]["activeTemperatureSensor"] = initial_token
+                after = updated(before, activeTemperatureSensor=new_token)
+                after["data"]["deviceSnapshot"][0]["activeTemperatureSensor"] = new_token
+                before_html, raw = render(before, source=current_source)
+                client, session = self.client(
+                    [before_html, render(after, source=target_source)[0]], response(before)
+                )
+                result = await client.async_command(DEVICE, "active_temperature_sensor", target_source)
+                self.assertEqual(result.regulation_source, target_source)
+                self.assertEqual(result.regulation_sensor_token, new_token)
+                self.assertEqual(len(session.commands), 1)
+                self.assertEqual(session.commands[0][1]["payload"], {
+                    "_token": "fixture-csrf-token",
+                    "components": [{
+                        "snapshot": raw,
+                        "updates": {},
+                        "calls": [{"path": "", "method": method, "params": []}],
+                    }],
+                })
+
+    async def test_active_source_is_not_clicked_again_or_replaced_when_unknown(self):
+        known = snapshot(activeTemperatureSensor=37)
+        known["data"]["deviceSnapshot"][0]["activeTemperatureSensor"] = 37
+        client, session = self.client([render(known, source="pump")[0]])
+        result = await client.async_command(DEVICE, "active_temperature_sensor", "pump")
+        self.assertEqual(result.regulation_source, "pump")
+        self.assertEqual(session.commands, [])
+
+        for mismatch in ("no_label", "discordant", "missing_ui", "missing_device", "boolean", "string"):
+            with self.subTest(mismatch=mismatch):
+                before = snapshot()
+                source = "tank"
+                if mismatch == "no_label":
+                    source = None
+                elif mismatch == "discordant":
+                    before["data"]["activeTemperatureSensor"] = 37
+                elif mismatch == "missing_ui":
+                    before["data"].pop("activeTemperatureSensor")
+                elif mismatch == "missing_device":
+                    before["data"]["deviceSnapshot"][0].pop("activeTemperatureSensor")
+                elif mismatch == "boolean":
+                    before["data"]["activeTemperatureSensor"] = False
+                else:
+                    before["data"]["activeTemperatureSensor"] = "0"
+                    before["data"]["deviceSnapshot"][0]["activeTemperatureSensor"] = "0"
+                client, session = self.client([render(before, source=source)[0]])
+                with self.assertRaises(api.CommandRejected):
+                    await client.async_command(DEVICE, "active_temperature_sensor", "pump")
+                self.assertEqual(session.commands, [])
+
+    async def test_source_change_needs_new_device_token_matching_dom_and_new_timestamp(self):
+        for incomplete in ("ui_only", "old_tokens", "old_label", "old_timestamp"):
+            with self.subTest(incomplete=incomplete):
+                before = snapshot()
+                after = updated(before, activeTemperatureSensor=37)
+                after["data"]["deviceSnapshot"][0]["activeTemperatureSensor"] = 37
+                source = "pump"
+                if incomplete == "ui_only":
+                    after["data"]["deviceSnapshot"][0]["activeTemperatureSensor"] = 0
+                elif incomplete == "old_tokens":
+                    after["data"]["activeTemperatureSensor"] = 0
+                    after["data"]["deviceSnapshot"][0]["activeTemperatureSensor"] = 0
+                elif incomplete == "old_label":
+                    source = "tank"
+                else:
+                    after["data"]["lastDataReceivedAt"] = before["data"]["lastDataReceivedAt"]
+                client, session = self.client(
+                    [render(before, source="tank")[0], render(after, source=source)[0]],
+                    response(before),
+                )
+                with self.assertRaises(api.CommandUncertain):
+                    await client.async_command(DEVICE, "active_temperature_sensor", "pump")
+                self.assertEqual(len(session.commands), 1)
 
     async def test_idempotent_value_does_not_submit_command(self):
         document, _ = render(snapshot())

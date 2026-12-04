@@ -135,6 +135,13 @@
           "mash": "Mash",
           "manual": "Manual"
         }
+      },
+      "active_temperature_sensor": {
+        "name": "Regulation temperature sensor",
+        "state": {
+          "tank": "Tank",
+          "pump": "Pump"
+        }
       }
     }
   },
@@ -159,6 +166,9 @@
     },
     "cannot_connect": {
       "message": "Unable to connect to Brewtools Cloud. Try again later."
+    },
+    "invalid_temperature_sensor": {
+      "message": "Choose the tank or pump temperature sensor."
     }
   }
 }

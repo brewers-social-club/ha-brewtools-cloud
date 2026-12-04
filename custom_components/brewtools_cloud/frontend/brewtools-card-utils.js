@@ -30,8 +30,13 @@ export const ENTITY_ROLES = Object.freeze({
   heater: role("switch", "heater", true),
   pump: role("switch", "pump", true),
   heater_mode: role("select", "heater_mode", true),
+  active_temperature_sensor: role("select", "active_temperature_sensor", true),
 });
 
+const SELECT_OPTIONS = Object.freeze({
+  heater_mode: Object.freeze(["auto", "mash", "manual"]),
+  active_temperature_sensor: Object.freeze(["tank", "pump"]),
+});
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 const NUMBER_TEXT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const UNKNOWN_STATES = new Set(["unknown", "unavailable", ""]);
@@ -258,7 +263,15 @@ export function buildServiceCall(name, value, states, mapping) {
     return { domain: "switch", service: value ? "turn_on" : "turn_off", data: { entity_id: entityId } };
   }
   if (spec.domain === "select") {
-    if (typeof value !== "string" || !["auto", "mash", "manual"].includes(value) ||
+    const options = SELECT_OPTIONS[name];
+    if (name === "active_temperature_sensor") {
+      const operating = mappedState(states, mapping, "operating_state");
+      if (!options.includes(rawState(state)) || !isAvailable(operating) ||
+          operating.attributes?.current_window !== 2) {
+        throw new CardControlError("control_unavailable");
+      }
+    }
+    if (typeof value !== "string" || !options.includes(value) ||
         !Array.isArray(state.attributes?.options) || !state.attributes.options.includes(value)) {
       throw new CardControlError("invalid_value");
     }

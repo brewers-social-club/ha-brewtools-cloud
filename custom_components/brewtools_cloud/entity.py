@@ -89,7 +89,7 @@ class BrewtoolsControlEntity(BrewtoolsEntity):
             and state.can_control
         )
 
-    async def _async_command(self, command: str, value: bool | int | float) -> None:
+    async def _async_command(self, command: str, value: bool | int | float | str) -> None:
         """Recheck availability and leave state confirmation to the coordinator."""
         if not self.available:
             raise ServiceValidationError(

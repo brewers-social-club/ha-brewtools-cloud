@@ -135,6 +135,13 @@
           "mash": "Empâtage",
           "manual": "Manuel"
         }
+      },
+      "active_temperature_sensor": {
+        "name": "Sonde de régulation",
+        "state": {
+          "tank": "Cuve",
+          "pump": "Pompe"
+        }
       }
     }
   },
@@ -159,6 +166,9 @@
     },
     "cannot_connect": {
       "message": "Connexion à Brewtools Cloud impossible. Réessayez plus tard."
+    },
+    "invalid_temperature_sensor": {
+      "message": "Choisissez la sonde de cuve ou la sonde de pompe."
     }
   }
 }

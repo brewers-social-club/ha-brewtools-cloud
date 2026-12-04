@@ -66,7 +66,7 @@ async def test_real_platform_setup_registry_and_unload(hass, entry, client):
         await hass.async_block_till_done()
         registry = er.async_get(hass)
         entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-        assert len(entities) == 22
+        assert len(entities) == 23
         assert len({entity.device_id for entity in entities}) == 1
         tank = next(e for e in entities if e.domain == "sensor" and e.unique_id == "42_tank_temperature")
         assert hass.states.get(tank.entity_id).state == "16.38"

@@ -19,7 +19,12 @@ from custom_components.brewtools_cloud.binary_sensor import BINARY_SENSORS, Brew
 from custom_components.brewtools_cloud.const import DOMAIN
 from custom_components.brewtools_cloud.models import DeviceInfo, DeviceState
 from custom_components.brewtools_cloud.number import NUMBERS, BrewtoolsNumber
-from custom_components.brewtools_cloud.select import HEATER_MODE, BrewtoolsHeaterMode
+from custom_components.brewtools_cloud.select import (
+    ACTIVE_TEMPERATURE_SENSOR,
+    HEATER_MODE,
+    BrewtoolsActiveTemperatureSensor,
+    BrewtoolsHeaterMode,
+)
 from custom_components.brewtools_cloud.sensor import SENSORS, BrewtoolsSensor
 from custom_components.brewtools_cloud.switch import SWITCHES, BrewtoolsSwitch
 
@@ -46,6 +51,9 @@ def coordinator():
             "heaterState": False,
             "pumpState": 0,
             "heaterControlMode": 0,
+            "activeTemperatureSource": "tank",
+            "activeTemperatureSensor": 0,
+            "deviceSnapshot": {"activeTemperatureSensor": 0},
             "timerIsRunning": False,
             "firmwarePackageVersion": "V2.2.1",
             "recipeName": None,
@@ -154,6 +162,7 @@ def test_control_gates_rechecked_before_command(coordinator, reason):
         *(get_number(coordinator, item.key) for item in NUMBERS),
         *(get_switch(coordinator, item.key) for item in SWITCHES),
         BrewtoolsHeaterMode(coordinator, HEATER_MODE),
+        BrewtoolsActiveTemperatureSensor(coordinator, ACTIVE_TEMPERATURE_SENSOR),
     ]
     assert all(not entity.available for entity in controls)
     with pytest.raises(ServiceValidationError):
@@ -228,6 +237,53 @@ def test_invalid_select_option_rejected_without_command(coordinator):
     coordinator.async_set_value.assert_not_awaited()
 
 
+@pytest.mark.parametrize("option", ["mash", "return", "auto", 0, None])
+def test_invalid_regulation_source_rejected_without_command(coordinator, option):
+    selector = BrewtoolsActiveTemperatureSensor(coordinator, ACTIVE_TEMPERATURE_SENSOR)
+    with pytest.raises(ServiceValidationError):
+        asyncio.run(selector.async_select_option(option))
+    coordinator.async_set_value.assert_not_awaited()
+
+
+@pytest.mark.parametrize("target,method_token", [("pump", 37), ("tank", 0)])
+def test_regulation_selector_sends_source_without_predicting_success(coordinator, target, method_token):
+    initial = "tank" if target == "pump" else "pump"
+    initial_token = 0 if initial == "tank" else 37
+    update(coordinator, activeTemperatureSource=initial, activeTemperatureSensor=initial_token,
+           deviceSnapshot={"activeTemperatureSensor": initial_token})
+    selector = BrewtoolsActiveTemperatureSensor(coordinator, ACTIVE_TEMPERATURE_SENSOR)
+    assert selector.options == ["tank", "pump"]
+    assert selector.available
+    asyncio.run(selector.async_select_option(target))
+    coordinator.async_set_value.assert_awaited_once_with("active_temperature_sensor", target)
+    assert selector.current_option == initial
+    update(coordinator, activeTemperatureSource=target, activeTemperatureSensor=method_token,
+           deviceSnapshot={"activeTemperatureSensor": method_token})
+    assert selector.current_option == target
+
+
+@pytest.mark.parametrize("changes", [
+    {"activeTemperatureSource": None},
+    {"activeTemperatureSource": "mash"},
+    {"activeTemperatureSensor": 37},
+    {"activeTemperatureSensor": None},
+    {"activeTemperatureSensor": False},
+    {"activeTemperatureSensor": "0", "deviceSnapshot": {"activeTemperatureSensor": "0"}},
+    {"activeTemperatureSensor": 0.0, "deviceSnapshot": {"activeTemperatureSensor": 0.0}},
+    {"deviceSnapshot": None},
+    {"deviceSnapshot": {}},
+    {"deviceSnapshot": {"activeTemperatureSensor": False}},
+])
+def test_unconfirmed_regulation_source_is_unavailable(coordinator, changes):
+    update(coordinator, **changes)
+    selector = BrewtoolsActiveTemperatureSensor(coordinator, ACTIVE_TEMPERATURE_SENSOR)
+    assert selector.current_option is None
+    assert not selector.available
+    with pytest.raises(ServiceValidationError):
+        asyncio.run(selector.async_select_option("pump"))
+    coordinator.async_set_value.assert_not_awaited()
+
+
 @pytest.mark.parametrize("value,expected", [(False, False), (0, False), (True, True), (1, True), (None, None), (2, None), ("false", None)])
 def test_activity_flags_are_strict_and_missing_is_unknown(coordinator, value, expected):
     update(coordinator, heaterState=value)
@@ -252,7 +308,7 @@ def test_all_platforms_register_without_commands(coordinator):
     entry = SimpleNamespace(runtime_data=coordinator)
     for platform in (sensor, binary_sensor, number, switch, select):
         asyncio.run(platform.async_setup_entry(None, entry, entities.extend))
-    assert len(entities) == 22
+    assert len(entities) == 23
     assert len([entity for entity in entities if entity.entity_description.key == "recipe"]) == 1
     assert get_sensor(coordinator, "recipe").entity_registry_enabled_default is False
     coordinator.async_set_value.assert_not_awaited()

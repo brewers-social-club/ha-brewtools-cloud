@@ -8,6 +8,7 @@ from typing import Any
 
 MAX_TELEMETRY_AGE = 180
 MAX_CLOCK_SKEW = 30
+REGULATION_SOURCES = ("tank", "pump")
 
 
 def as_bool(value: Any) -> bool | None:
@@ -67,6 +68,40 @@ class DeviceState:
     @property
     def can_control(self) -> bool:
         return self.online and self.remote_enabled and self.manual_mode
+
+    @property
+    def regulation_sensor_token(self) -> int | None:
+        """Corroborate the opaque sensor integer without assuming its mapping."""
+        current = self.get("activeTemperatureSensor")
+        snapshot = self.get("deviceSnapshot")
+        reported = snapshot.get("activeTemperatureSensor") if isinstance(snapshot, dict) else None
+        if (
+            isinstance(current, bool)
+            or not isinstance(current, int)
+            or isinstance(reported, bool)
+            or not isinstance(reported, int)
+            or current != reported
+        ):
+            return None
+        return current
+
+    @property
+    def regulation_source(self) -> str | None:
+        """Return the selected DOM source only when device telemetry agrees.
+
+        The Cloud exposes a numeric sensor field both in UI state and in the
+        device snapshot. Its numeric mapping is not assumed: Tank/Pump comes
+        from the selected temperature-card label. A mismatched or malformed
+        pair must not confirm an optimistic UI selection.
+        """
+        source = self.get("activeTemperatureSource")
+        if (
+            not isinstance(source, str)
+            or source not in REGULATION_SOURCES
+            or self.regulation_sensor_token is None
+        ):
+            return None
+        return source
 
     @property
     def temperature_unit(self) -> str | None:

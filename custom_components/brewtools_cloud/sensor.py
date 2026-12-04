@@ -133,10 +133,9 @@ class BrewtoolsSensor(BrewtoolsEntity, SensorEntity):
             if not isinstance(mode, bool) and isinstance(mode, int) and mode in (0, 1, 2)
             else None
         )
-        source = state.get("activeTemperatureSource")
         return {
             "heater_control_mode": heater_mode,
-            "active_temperature_source": source if source in ("tank", "pump") else None,
+            "active_temperature_source": state.regulation_source,
             "timer_remaining_seconds": timer_remaining_seconds(state.values),
             "current_window": _bounded_integer(state.get("currentWindow"), 100),
         }

@@ -12,7 +12,7 @@ Pour essayer l’interface, téléchargez la [démo autonome](preview/brewtools-
 
 ## Installation rapide
 
-1. Installez ou mettez à jour l’intégration **Brewtools Cloud** vers la version **0.2.1** ou suivante, qui corrige le chargement de la carte.
+1. Installez ou mettez à jour l’intégration **Brewtools Cloud** vers la version **0.2.2** ou suivante pour disposer du choix de sonde de régulation.
 2. **Redémarrez Home Assistant**, puis actualisez la page de votre navigateur.
 3. Configurez votre compte et votre B150 dans **Paramètres → Appareils et services → Brewtools Cloud**, si ce n’est pas déjà fait.
 4. Ouvrez votre tableau de bord en modification, choisissez **Ajouter une carte**, puis cherchez **Brewtools**.
@@ -30,7 +30,7 @@ Si votre configuration utilise déjà `lovelace: resource_mode: yaml`, ajoutez c
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /brewtools_cloud/brewtools-panel-card.js?v=0.2.1
+    - url: /brewtools_cloud/brewtools-panel-card.js?v=0.2.2
       type: module
 ```
 
@@ -69,6 +69,7 @@ Dans un tableau de bord existant, ajoutez uniquement la vue à sa liste `views` 
 | Zone | Fonction |
 | --- | --- |
 | Grande température à gauche | Température de la sonde de régulation active, cuve ou pompe, lorsque le choix de sonde est réglé sur automatique. |
+| Libellé CUVE/POMPE | Ouvre le choix de la **sonde de régulation** transmise au B150 : Cuve (Tank) ou Pompe (Pump). |
 | Consigne en haut à droite | Température cible, réglable de **10 à 90 °C** par pas de **0,1 °C**. Cette zone est masquée en régulation de chauffe **Manuel**. |
 | Régulation de chauffe | Sélection **Auto**, **Empâtage** ou **Manuel**. |
 | Voyant et curseur de chauffe | Marche/arrêt de la chauffe ; pourcentage réglable lorsque la régulation est sur **Manuel**. |
@@ -79,6 +80,20 @@ Dans un tableau de bord existant, ajoutez uniquement la vue à sa liste `views` 
 Un pourcentage de chauffe ou de pompe représente le **réglage** reçu du Cloud. L’état marche/arrêt de la sortie est indiqué séparément. Un réglage peut donc rester affiché alors que la sortie est arrêtée.
 
 Le contrôle distant doit être autorisé sur le B150 et la cuve doit afficher son écran de fonctionnement manuel. Les données doivent également être récentes. La carte s’appuie sur les conditions de disponibilité de l’intégration ; une commande indisponible ne peut pas être exécutée depuis le panneau.
+
+## Choisir Tank ou Pump pour la consigne
+
+1. Cliquez sur **CUVE** ou **POMPE**, au-dessus de la grande température.
+2. Dans **Sonde de régulation**, choisissez **Cuve (Tank)** ou **Pompe (Pump)**.
+3. Attendez la confirmation du B150 : le panneau affiche ensuite la sonde réellement remontée par le Cloud.
+
+Le choix est transmis au B150. En régulation **Auto** ou **Empâtage**, son régulateur utilise cette température comme entrée pour la consigne. En régulation **Manuel**, la chauffe reste réglée en pourcentage. La sélection seule n’envoie pas de commande de consigne, de marche de chauffe ou de marche de pompe.
+
+La nouvelle entité Home Assistant **Sonde de régulation** permet également ce choix depuis la page de l’appareil. Ses options sont `tank` et `pump`. Choisir la sonde déjà active ne renvoie aucune commande. Une source inconnue ou des données contradictoires rendent ce contrôle indisponible.
+
+Avec `primary_sensor: auto`, la grande température suit la sonde de régulation. Les valeurs `primary_sensor: tank` et `primary_sensor: pump` fixent seulement la température affichée ; si elle diffère de la sonde de régulation, le panneau l’indique explicitement. La carte n’envoie aucune sélection automatiquement au chargement, au redémarrage ou lors de l’enregistrement de cette préférence.
+
+Le fonctionnement du régulateur est décrit dans le [manuel Brewtools, section Heater control](https://docs.brewtools.com/brewing/pro-series-brewing-system/control-system#heater-control).
 
 ## Boutons latéraux et minuterie
 
@@ -128,11 +143,11 @@ Si la confirmation manque, Home Assistant signale un résultat incertain et actu
 
 ### « Custom element doesn’t exist: brewtools-panel-card »
 
-1. Vérifiez que **Brewtools Cloud 0.2.1** est installé et qu’une entrée est configurée dans **Paramètres → Appareils et services**. Le téléchargement depuis HACS seul n’active pas l’intégration.
+1. Vérifiez que **Brewtools Cloud 0.2.2** est installé et qu’une entrée est configurée dans **Paramètres → Appareils et services**. Le téléchargement depuis HACS seul n’active pas l’intégration.
 2. Redémarrez Home Assistant, puis rechargez complètement la page (**Ctrl + F5** sur un ordinateur Windows).
 3. Dans **Paramètres → Tableaux de bord → ⋮ → Ressources**, vérifiez la présence de cette ressource. Si elle manque, ajoutez-la ; si une ancienne version est présente, modifiez son URL :
 
-   - URL : `/brewtools_cloud/brewtools-panel-card.js?v=0.2.1`
+   - URL : `/brewtools_cloud/brewtools-panel-card.js?v=0.2.2`
    - Type : **Module JavaScript**
 
 4. Actualisez le tableau de bord. Son YAML reste `type: custom:brewtools-panel-card`.
@@ -146,11 +161,12 @@ L’enregistrement des ressources et le type `module` suivent la [documentation 
 | Symptôme | Action |
 | --- | --- |
 | La carte Brewtools n’apparaît pas dans la liste | Vérifier la version de l’intégration, redémarrer Home Assistant, puis actualiser le navigateur. |
-| Message « Custom element doesn’t exist: brewtools-panel-card » | Appliquer les étapes de diagnostic ci-dessus, notamment la ressource JavaScript et la version 0.2.1. |
+| Message « Custom element doesn’t exist: brewtools-panel-card » | Appliquer les étapes de diagnostic ci-dessus, notamment la ressource JavaScript et la version installée. |
 | Plusieurs appareils sont disponibles | Choisir le B150 dans l’éditeur de la carte afin de renseigner son `device_id`. |
 | Des valeurs manquent | Vérifier les entités de l’appareil, la présence des sondes et la dernière réception de données. |
 | Les commandes sont indisponibles | Vérifier l’option de commande de l’intégration, l’autorisation distante du B150, son écran manuel et la fraîcheur des données. |
 | Le curseur de chauffe ne se règle pas | Sélectionner la régulation **Manuel** pour régler directement le pourcentage de chauffe. |
+| Le choix Cuve/Pompe est indisponible | Vérifier la version 0.2.2, l’entité Sonde de régulation, les conditions de commande et la cohérence des données reçues. |
 | La consigne disparaît en régulation Manuel | Comportement prévu : la chauffe se règle alors en pourcentage. |
 | La minuterie ne décompte pas chaque seconde | Elle affiche les valeurs reçues du Cloud, à la fréquence de lecture de l’intégration. |
 

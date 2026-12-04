@@ -16,6 +16,10 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
 .reading{position:absolute;left:17.6%;top:3%;width:43.1%;height:34%;text-align:left}
 .caption{margin:0;font:600 4.2cqw/1 var(--bt-font);text-transform:uppercase;white-space:nowrap;letter-spacing:-.07cqw}
 .source{color:var(--bt-blue)}
+.source-button{white-space:nowrap;vertical-align:baseline}
+.source-button:after{content:"";display:inline-block;width:.27em;height:.27em;border-right:.065em solid currentColor;border-bottom:.065em solid currentColor;transform:rotate(45deg);margin-left:.22em;vertical-align:.23em}
+.source-button:disabled{color:#6e8793}
+.regulation-note{position:absolute;right:0;bottom:-.2cqw;font:600 2.4cqw/1 var(--bt-font);color:#bfced7;white-space:nowrap;pointer-events:none}
 .temperature-button{position:absolute;left:0;top:21%;width:100%;height:83%;text-align:left;color:var(--bt-white)}
 .temperature{display:inline-flex;align-items:baseline;gap:1.0cqw;font-size:19.2cqw;line-height:1;letter-spacing:-.65cqw;white-space:nowrap;font-variant-numeric:tabular-nums}
 .temperature .unit{letter-spacing:-.2cqw;font-size:.95em}
@@ -97,6 +101,9 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
 .menu-list{display:grid;gap:1.15cqw;margin-top:1.5cqw}
 .menu-choice{padding:1.3cqw 2cqw;background:#404349;border:1px solid #5b5f67;color:var(--bt-blue);font:600 5cqw/1.15 var(--bt-font);text-align:left;border-radius:.4cqw;cursor:pointer}
 .menu-choice.active{background:#214354;border-color:#1b9ed0}
+.instrument .sensor-choice{padding:1.3cqw 2cqw;background:#404349;border:1px solid #5b5f67}
+.instrument .sensor-choice.active{background:#214354;border-color:#1b9ed0}
+.sensor-choice:disabled{opacity:.5}
 .menu-choice small{display:block;color:#acb9c3;font:12px/1.4 system-ui,sans-serif;margin-top:5px}
 .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2cqw;padding:1.8cqw 0}
 .info-cell{background:#202327;border:1px solid #474c54;border-radius:.4cqw;padding:1.2cqw 1.6cqw}

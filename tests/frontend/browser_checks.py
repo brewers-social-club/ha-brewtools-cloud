@@ -75,6 +75,7 @@ FIXTURE = r"""() => {
   add('heater', 'switch', 'heater', 'off');
   add('pump', 'switch', 'pump', 'on');
   add('heater_mode', 'select', 'heater_mode', 'auto', {options: ['auto', 'mash', 'manual']});
+  add('active_temperature_sensor', 'select', 'active_temperature_sensor', 'tank', {options: ['tank', 'pump']});
   const hass = {
     connected: true,
     states,
@@ -155,11 +156,21 @@ class PanelBrowserChecks(unittest.TestCase):
     def calls(self):
         return self.page.evaluate("panelTest.calls")
 
+    def screenshot(self, name):
+        if screenshot_dir := os.environ.get("PANEL_SCREENSHOT_DIR"):
+            destination = Path(screenshot_dir)
+            destination.mkdir(parents=True, exist_ok=True)
+            self.page.evaluate("document.fonts.ready")
+            self.page.locator("brewtools-panel-card").screenshot(
+                path=str(destination / f"brewtools-panel-{name}.png"),
+                animations="disabled",
+            )
+
     def test_initialization_and_setters_never_issue_commands(self):
         duplicate = self.page.evaluate("""async () => {
           const initialCard = customElements.get('brewtools-panel-card');
           const initialEditor = customElements.get('brewtools-panel-card-editor');
-          await import('/custom_components/brewtools_cloud/frontend/brewtools-panel-card.js?v=0.2.1');
+          await import('/custom_components/brewtools_cloud/frontend/brewtools-panel-card.js?v=0.2.2');
           panelTest.card.hass = panelTest.hass;
           panelTest.card.setConfig({type:'custom:brewtools-panel-card', name:'B150 test'});
           panelTest.card.preview = true;
@@ -179,7 +190,9 @@ class PanelBrowserChecks(unittest.TestCase):
         self.page.evaluate("panelTest.card.preview = true")
         self.assertTrue(self.control("heater-toggle").is_disabled())
         self.assertTrue(self.control("pump-slider").is_disabled())
+        self.assertTrue(self.control("source-button").is_disabled())
         self.page.evaluate("() => { void panelTest.card._send('heater', true); }")
+        self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor', 'pump'); }")
         self.assertEqual(self.calls(), [])
 
     def test_one_toggle_call_and_no_optimistic_state(self):
@@ -208,18 +221,25 @@ class PanelBrowserChecks(unittest.TestCase):
         self.page.evaluate("panelTest.set('last_seen', new Date(Date.now() - 181000).toISOString())")
         self.assertTrue(self.control("heater-toggle").is_disabled())
         self.assertTrue(self.control("pump-slider").is_disabled())
+        self.assertTrue(self.control("source-button").is_disabled())
         self.page.evaluate("() => { void panelTest.card._send('pump_percentage', 20); }")
+        self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor', 'pump'); }")
         self.assertEqual(self.calls(), [])
         self.page.evaluate("panelTest.set('last_seen', new Date().toISOString()); panelTest.set('pump_percentage', 'unavailable')")
         self.assertTrue(self.control("pump-slider").is_disabled())
         self.page.evaluate("() => { void panelTest.card._send('pump_percentage', 20); }")
+        self.page.evaluate("panelTest.set('active_temperature_sensor', 'unavailable')")
+        self.assertTrue(self.control("source-button").is_disabled())
+        self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor', 'pump'); }")
         self.assertEqual(self.calls(), [])
 
     def test_disconnected_home_assistant_blocks_submission(self):
         self.page.evaluate("panelTest.hass.connected = false; panelTest.sync()")
         self.assertTrue(self.control("heater-toggle").is_disabled())
         self.assertTrue(self.control("pump-slider").is_disabled())
+        self.assertTrue(self.control("source-button").is_disabled())
         self.page.evaluate("() => { void panelTest.card._send('heater', true); }")
+        self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor', 'pump'); }")
         self.assertEqual(self.calls(), [])
 
     def test_manual_regulation_hides_setpoint_and_exposes_manual_heat_slider(self):
@@ -276,22 +296,77 @@ class PanelBrowserChecks(unittest.TestCase):
         self.assertEqual(self.calls(), [{"domain": "number", "service": "set_value", "data": {"entity_id": "number.renamed_target_temperature", "value": 154.58}}])
         self.assertEqual(self.control("target-value").inner_text(), "68")
 
-    def test_sensor_source_and_auxiliary_cycle_only_change_display(self):
-        self.page.evaluate("panelTest.set('operating_state','Manual control',{active_temperature_source:'pump'})")
+    def test_display_preferences_and_auxiliary_cycle_do_not_change_regulation(self):
+        self.page.evaluate("panelTest.set('active_temperature_sensor','pump'); panelTest.set('operating_state','Manual control',{active_temperature_source:'pump'})")
         self.assertEqual(self.control("source-name").inner_text(), "POMPE")
         self.assertEqual(self.control("main-value").inner_text(), "64,8")
         self.control("cycle-button").click()
         self.assertEqual(self.control("aux-number").inner_text(), "35,2")
         self.control("cycle-button").click()
         self.assertEqual(self.control("aux-number").inner_text(), "—")
+        self.page.evaluate("panelTest.card.setConfig({type:'custom:brewtools-panel-card',primary_sensor:'tank',show_status:false})")
+        self.assertEqual(self.control("source-name").inner_text(), "CUVE")
+        self.assertEqual(self.control("main-value").inner_text(), "65,1")
+        self.assertEqual(self.control("regulation-note").inner_text(), "Régulation : pompe")
+        self.assertTrue(self.control("regulation-note").is_visible())
+        self.assertEqual(self.calls(), [])
+
+    def test_regulation_sensor_choice_waits_for_confirmed_state_and_preserves_display_preference(self):
+        self.page.evaluate("panelTest.card.setConfig({type:'custom:brewtools-panel-card',primary_sensor:'tank'})")
+        self.control("source-button").click()
+        self.assertEqual(self.control("dialog-title").text_content(), "Sonde de régulation")
+        tank = self.page.locator('brewtools-panel-card [data-source="tank"]')
+        pump = self.page.locator('brewtools-panel-card [data-source="pump"]')
+        self.assertIn("Cuve (Tank)", tank.inner_text())
+        self.assertIn("Pompe (Pump)", pump.inner_text())
+        self.assertEqual(tank.get_attribute("aria-pressed"), "true")
+        self.assertEqual(self.calls(), [])
+        self.screenshot("regulation-dialog")
+        tank.click()
+        self.assertTrue(self.control("overlay").is_hidden())
+        self.assertEqual(self.calls(), [])
+        self.control("source-button").click()
+        pump.click()
+        self.assertEqual(self.calls(), [{"domain": "select", "service": "select_option", "data": {"entity_id": "select.renamed_active_temperature_sensor", "option": "pump"}}])
+        self.assertEqual(self.control("source-name").inner_text(), "CUVE")
+        self.assertTrue(self.control("regulation-note").is_hidden())
+        self.assertTrue(self.control("source-button").is_disabled())
+        self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor','pump'); }")
+        self.assertEqual(len(self.calls()), 1)
+        self.page.evaluate("panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertTrue(self.control("regulation-note").is_hidden())
+        self.page.evaluate("panelTest.set('active_temperature_sensor','pump'); panelTest.set('operating_state','Manual control',{active_temperature_source:'pump'})")
+        self.assertEqual(self.page.evaluate("panelTest.card._config.primary_sensor"), "tank")
+        self.assertEqual(self.control("source-name").inner_text(), "CUVE")
+        self.assertEqual(self.control("main-value").inner_text(), "65,1")
+        self.assertEqual(self.control("regulation-note").inner_text(), "Régulation : pompe")
+        self.assertTrue(self.control("regulation-note").is_visible())
+        self.screenshot("regulation-display-override")
+        self.page.evaluate("panelTest.card.setConfig({type:'custom:brewtools-panel-card',primary_sensor:'auto'})")
+        self.assertEqual(self.control("source-name").inner_text(), "POMPE")
+        self.assertEqual(self.control("main-value").inner_text(), "64,8")
+        self.screenshot("regulation-pump")
+        self.control("source-button").click()
+        self.assertEqual(pump.get_attribute("aria-pressed"), "true")
+        pump.click()
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_unknown_regulation_source_or_nonmanual_device_window_blocks_selection(self):
+        self.control("source-button").click()
+        self.page.evaluate("panelTest.set('active_temperature_sensor','unknown')")
+        self.assertTrue(self.control("source-button").is_disabled())
+        for source in ("tank", "pump"):
+            self.assertTrue(self.page.locator(f'brewtools-panel-card [data-source="{source}"]').is_disabled())
+        self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor','pump'); }")
+        self.assertEqual(self.calls(), [])
+        self.page.evaluate("panelTest.set('active_temperature_sensor','tank'); panelTest.set('operating_state','Other window',{current_window:3})")
+        self.assertTrue(self.control("source-button").is_disabled())
+        self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor','pump'); }")
         self.assertEqual(self.calls(), [])
 
     def test_responsive_views_and_optional_screenshots(self):
         """Produce review artifacts from the actual card, when requested."""
-        screenshot_dir = os.environ.get("PANEL_SCREENSHOT_DIR")
-        if screenshot_dir:
-            destination = Path(screenshot_dir)
-            destination.mkdir(parents=True, exist_ok=True)
         self.page.evaluate("document.fonts.ready")
         for label, width, viewport in [
             ("desktop", 1100, {"width": 1200, "height": 900}),
@@ -301,11 +376,7 @@ class PanelBrowserChecks(unittest.TestCase):
             self.page.locator("brewtools-panel-card").evaluate("(el, width) => el.style.width = width + 'px'", width)
             self.assertTrue(self.control("main-value").is_visible())
             self.assertTrue(self.control("pump-toggle").is_visible())
-            if screenshot_dir:
-                self.page.locator("brewtools-panel-card").screenshot(
-                    path=str(destination / f"brewtools-panel-{label}.png"),
-                    animations="disabled",
-                )
+            self.screenshot(label)
         self.assertEqual(self.calls(), [])
 
 

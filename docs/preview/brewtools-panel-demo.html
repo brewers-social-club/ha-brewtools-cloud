@@ -118,7 +118,7 @@ h1{font-size:27px;font-weight:500;letter-spacing:-.7px;margin:0}h1 span{color:#9
 <body><main>
 <header><div><div class="eyebrow">BREWERS SOCIAL CLUB</div><h1>Brewtools <span>/</span> Pilotage manuel</h1></div><div class="demo-tag">Démonstration · données simulées</div></header>
 <div class="panel-stage"><brewtools-panel-card></brewtools-panel-card></div>
-<div class="tools"><p>Touche la consigne, le mode de régulation ou un pourcentage. Les boutons et les curseurs fonctionnent ici avec une cuve simulée.</p><div><button id="connection">Simuler une déconnexion</button></div></div>
+<div class="tools"><p>Touche Cuve ou Pompe pour choisir la sonde de régulation, puis la consigne, le mode ou un pourcentage pour les régler. Les commandes agissent ici sur une cuve simulée.</p><div><button id="connection">Simuler une déconnexion</button></div></div>
 <p class="notice">Aperçu de la carte Home Assistant. Aucun compte Brewtools ni appareil réel n’est connecté à cette démonstration.</p>
 </main>
 <script type="module">
@@ -154,8 +154,13 @@ const ENTITY_ROLES = Object.freeze({
   heater: role("switch", "heater", true),
   pump: role("switch", "pump", true),
   heater_mode: role("select", "heater_mode", true),
+  active_temperature_sensor: role("select", "active_temperature_sensor", true),
 });
 
+const SELECT_OPTIONS = Object.freeze({
+  heater_mode: Object.freeze(["auto", "mash", "manual"]),
+  active_temperature_sensor: Object.freeze(["tank", "pump"]),
+});
 const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
 const NUMBER_TEXT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const UNKNOWN_STATES = new Set(["unknown", "unavailable", ""]);
@@ -382,7 +387,15 @@ function buildServiceCall(name, value, states, mapping) {
     return { domain: "switch", service: value ? "turn_on" : "turn_off", data: { entity_id: entityId } };
   }
   if (spec.domain === "select") {
-    if (typeof value !== "string" || !["auto", "mash", "manual"].includes(value) ||
+    const options = SELECT_OPTIONS[name];
+    if (name === "active_temperature_sensor") {
+      const operating = mappedState(states, mapping, "operating_state");
+      if (!options.includes(rawState(state)) || !isAvailable(operating) ||
+          operating.attributes?.current_window !== 2) {
+        throw new CardControlError("control_unavailable");
+      }
+    }
+    if (typeof value !== "string" || !options.includes(value) ||
         !Array.isArray(state.attributes?.options) || !state.attributes.options.includes(value)) {
       throw new CardControlError("invalid_value");
     }
@@ -438,6 +451,10 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
 .reading{position:absolute;left:17.6%;top:3%;width:43.1%;height:34%;text-align:left}
 .caption{margin:0;font:600 4.2cqw/1 var(--bt-font);text-transform:uppercase;white-space:nowrap;letter-spacing:-.07cqw}
 .source{color:var(--bt-blue)}
+.source-button{white-space:nowrap;vertical-align:baseline}
+.source-button:after{content:"";display:inline-block;width:.27em;height:.27em;border-right:.065em solid currentColor;border-bottom:.065em solid currentColor;transform:rotate(45deg);margin-left:.22em;vertical-align:.23em}
+.source-button:disabled{color:#6e8793}
+.regulation-note{position:absolute;right:0;bottom:-.2cqw;font:600 2.4cqw/1 var(--bt-font);color:#bfced7;white-space:nowrap;pointer-events:none}
 .temperature-button{position:absolute;left:0;top:21%;width:100%;height:83%;text-align:left;color:var(--bt-white)}
 .temperature{display:inline-flex;align-items:baseline;gap:1.0cqw;font-size:19.2cqw;line-height:1;letter-spacing:-.65cqw;white-space:nowrap;font-variant-numeric:tabular-nums}
 .temperature .unit{letter-spacing:-.2cqw;font-size:.95em}
@@ -519,6 +536,9 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
 .menu-list{display:grid;gap:1.15cqw;margin-top:1.5cqw}
 .menu-choice{padding:1.3cqw 2cqw;background:#404349;border:1px solid #5b5f67;color:var(--bt-blue);font:600 5cqw/1.15 var(--bt-font);text-align:left;border-radius:.4cqw;cursor:pointer}
 .menu-choice.active{background:#214354;border-color:#1b9ed0}
+.instrument .sensor-choice{padding:1.3cqw 2cqw;background:#404349;border:1px solid #5b5f67}
+.instrument .sensor-choice.active{background:#214354;border-color:#1b9ed0}
+.sensor-choice:disabled{opacity:.5}
 .menu-choice small{display:block;color:#acb9c3;font:12px/1.4 system-ui,sans-serif;margin-top:5px}
 .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2cqw;padding:1.8cqw 0}
 .info-cell{background:#202327;border:1px solid #474c54;border-radius:.4cqw;padding:1.2cqw 1.6cqw}
@@ -538,7 +558,7 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
  * Device state and writes use Home Assistant's authenticated connection only.
  */
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const FONT_URL = "data:font/woff;base64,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";
 if (typeof FontFace !== "undefined" && !Array.from(document.fonts).some(f => f.family === "Brewtools Panel")) {
   const face = new FontFace("Brewtools Panel", "url(" + JSON.stringify(FONT_URL) + ")", {weight: "600", display: "swap"});
@@ -560,8 +580,8 @@ const LOGO = '<svg viewBox="0 0 108 84" aria-hidden="true"><path fill="currentCo
 const MARKUP = [
   '<ha-card><div class="instrument">',
   '<div class="logo" title="Brewtools — panneau communautaire">' + LOGO + '</div>',
-  '<section class="reading"><h2 class="caption">TEMPÉRATURE - <span class="source" id="source-name">SONDE</span></h2>',
-  '<button class="temperature-button" data-action="readings" title="Voir les températures"><span class="temperature"><span id="main-value">—</span><span class="unit">°C</span></span></button></section>',
+  '<section class="reading"><h2 class="caption">TEMPÉRATURE - <button class="source source-button" id="source-button" data-action="sensor" title="Choisir la sonde de régulation" disabled><span id="source-name">SONDE</span></button></h2>',
+  '<button class="temperature-button" data-action="readings" title="Voir les températures"><span class="temperature"><span id="main-value">—</span><span class="unit">°C</span></span></button><span class="regulation-note" id="regulation-note" hidden></span></section>',
   '<section class="target" id="target-box"><h2 class="caption">TEMPÉRATURE CIBLE</h2><button data-action="target" id="target-button" disabled title="Régler la consigne">',
   '<span class="temperature"><span id="target-value">—</span><span class="unit">°C</span></span></button></section>',
   '<section class="auxiliary"><h2 class="caption" id="aux-caption">MINUTERIE</h2><div class="aux-value timer" id="aux-value"><span id="aux-number">—:—</span><span class="small-unit" id="aux-unit">min</span></div></section>',
@@ -584,7 +604,8 @@ const MARKUP = [
 ].join("");
 
 const labels = {auto: "AUTO", mash: "EMPÂTAGE", manual: "MANUEL"};
-const controlLabels = {heater: "Chauffe", pump: "Pompe", heater_percentage: "Puissance de chauffe", pump_percentage: "Vitesse de pompe", target_temperature: "Température cible", heater_mode: "Régulation"};
+const sensorLabels = {tank: "Cuve (Tank)", pump: "Pompe (Pump)"};
+const controlLabels = {heater: "Chauffe", pump: "Pompe", heater_percentage: "Puissance de chauffe", pump_percentage: "Vitesse de pompe", target_temperature: "Température cible", heater_mode: "Régulation", active_temperature_sensor: "Sonde de régulation"};
 const errors = {
   control_unavailable: "Commande indisponible. Vérifie le contrôle distant et le mode manuel du B150.",
   missing_control: "Cette commande n’a pas été trouvée pour le B150 sélectionné.",
@@ -717,17 +738,24 @@ class BrewtoolsPanelCard extends HTMLElement {
     const fallback = this._state("operating_state")?.attributes?.heater_control_mode;
     return Object.hasOwn(labels, fallback) ? fallback : null;
   }
+  _regulationSource() {
+    const state = this._state("active_temperature_sensor");
+    if (isAvailable(state) && Object.hasOwn(sensorLabels, state.state)) return state.state;
+    const source = this._state("operating_state")?.attributes?.active_temperature_source;
+    return Object.hasOwn(sensorLabels, source) ? source : null;
+  }
   _source() {
     if (this._config?.primary_sensor !== "auto") return this._config.primary_sensor;
-    const source = this._state("operating_state")?.attributes?.active_temperature_source;
-    return source === "tank" || source === "pump" ? source : null;
+    return this._regulationSource();
   }
-  _can(role) {
+  _can(role, requestedValue) {
     if (!this._hass || !this._mapping || this._pending || this._preview || !this._fresh()) return false;
     const state = this._state(role);
     let value;
-    if (role === "heater" || role === "pump") value = true;
+    if (requestedValue !== undefined) value = requestedValue;
+    else if (role === "heater" || role === "pump") value = true;
     else if (role === "heater_mode") value = this._mode() || "auto";
+    else if (role === "active_temperature_sensor") value = state?.state;
     else if (role === "target_temperature") value = this._temperature(role) ?? 68;
     else value = stateNumber(state) ?? 0;
     try {
@@ -768,7 +796,15 @@ class BrewtoolsPanelCard extends HTMLElement {
       }
     }
     const source = this._source();
+    const regulation = this._regulationSource();
     this._text("source-name", source === "tank" ? "CUVE" : source === "pump" ? "POMPE" : "SONDE");
+    const sourceButton = this._el("source-button");
+    sourceButton.disabled = !this._can("active_temperature_sensor");
+    sourceButton.title = regulation ? "Choisir la sonde de régulation · actuellement : " + sensorLabels[regulation] : "Sonde de régulation inconnue";
+    sourceButton.setAttribute("aria-label", sourceButton.title);
+    const note = this._el("regulation-note");
+    note.hidden = this._config.primary_sensor === "auto" || source === regulation;
+    note.textContent = "Régulation : " + (regulation === "tank" ? "cuve" : regulation === "pump" ? "pompe" : "inconnue");
     const actual = source ? this._temperature(source + "_temperature") : null;
     this._text("main-value", actual === null ? "—" : actual.toFixed(1).replace(".", ","));
     const target = this._temperature("target_temperature_reading") ?? this._temperature("target_temperature");
@@ -787,6 +823,7 @@ class BrewtoolsPanelCard extends HTMLElement {
     this._el("error-bar").hidden = !this._error;
     this._text("error-text", this._error);
     if (this._dialogType === "readings") this._paintReadings();
+    if (this._dialogType === "sensor") this._paintSensorChoices();
   }
 
   _formatTarget(value) { return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ","); }
@@ -876,6 +913,7 @@ class BrewtoolsPanelCard extends HTMLElement {
     if (action === "cycle") { this._aux = (this._aux + 1) % 3; this._refresh(); }
     else if (action === "home") { this._aux = 0; this._closeDialog(); this._refresh(); }
     else if (action === "readings") this._openReadings(button);
+    else if (action === "sensor") this._openSensor(button);
     else if (action === "target") this._openKeypad("target_temperature", button);
     else if (action === "heater-value") this._openKeypad("heater_percentage", button);
     else if (action === "pump-value") this._openKeypad("pump_percentage", button);
@@ -892,6 +930,10 @@ class BrewtoolsPanelCard extends HTMLElement {
     try {
       if (!this._fresh()) throw Object.assign(new Error("Données périmées : vérifie la connexion du B150."), {code: "control_unavailable"});
       const call = buildServiceCall(role, value, this._hass?.states || {}, this._mapping || {});
+      if (role === "active_temperature_sensor" && value === this._state(role)?.state) {
+        this._closeDialog();
+        return;
+      }
       this._pending = {role, value};
       this._error = "";
       this._closeDialog();
@@ -990,6 +1032,29 @@ class BrewtoolsPanelCard extends HTMLElement {
     this._el("dialog").querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => this._send("heater_mode", button.dataset.mode)));
   }
 
+  _openSensor(opener) {
+    if (!this._can("active_temperature_sensor")) return;
+    const descriptions = {tank: "Température mesurée dans la cuve.", pump: "Température mesurée à la pompe."};
+    const body = this._heading("Sonde de régulation")
+      + '<p class="info-note">En Auto ou Empâtage, la température de cette sonde est comparée à la consigne.</p>'
+      + '<div class="menu-list">' + Object.keys(sensorLabels).map(source => '<button class="menu-choice sensor-choice" data-source="' + source + '" aria-pressed="false">' + sensorLabels[source] + '<small>' + descriptions[source] + '</small></button>').join("") + '</div>';
+    this._openDialog("sensor", "menu", body, opener);
+    this._el("dialog").querySelectorAll("[data-source]").forEach(button => button.addEventListener("click", () => {
+      if (!button.disabled) this._send("active_temperature_sensor", button.dataset.source);
+    }));
+    this._paintSensorChoices();
+  }
+
+  _paintSensorChoices() {
+    const current = this._state("active_temperature_sensor")?.state;
+    this._el("dialog").querySelectorAll("[data-source]").forEach(button => {
+      const selected = current === button.dataset.source;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.disabled = !this._can("active_temperature_sensor", button.dataset.source);
+    });
+  }
+
   _openReadings(opener) {
     const cells = [["tank_temperature", "CUVE"], ["pump_temperature", "POMPE"], ["return_temperature", "RETOUR"], ["mash_temperature", "EMPÂTAGE"]];
     const body = this._heading("TEMPÉRATURES & ÉTAT") + '<div class="info-grid">'
@@ -1004,7 +1069,7 @@ class BrewtoolsPanelCard extends HTMLElement {
       const value = this._temperature(role);
       this._text("info-" + role, value === null ? "—" : value.toFixed(1).replace(".", ",") + " °C");
     }
-    const source = this._state("operating_state")?.attributes?.active_temperature_source;
+    const source = this._regulationSource();
     this._text("info-source", source === "tank" ? "Sonde de régulation : cuve." : source === "pump" ? "Sonde de régulation : pompe." : "Sonde de régulation non indiquée par le Cloud.");
     const firmware = this._state("firmware");
     this._text("info-firmware", isAvailable(firmware) ? "Version logicielle " + firmware.state : "Version logicielle indisponible");
@@ -1093,6 +1158,7 @@ const roles = {
   heater_active:["binary_sensor","heater_active"],pump_active:["binary_sensor","pump_active"],timer_running:["binary_sensor","timer_running"],
   target_temperature:["number","target_temperature"],heater_percentage:["number","heater_percentage"],
   pump_percentage:["number","pump_percentage"],heater:["switch","heater"],pump:["switch","pump"],heater_mode:["select","heater_mode"],
+  active_temperature_sensor:["select","active_temperature_sensor"],
 };
 const map = {}, entities = {}, states = {};
 for (const [role,[domain,key]] of Object.entries(roles)) {
@@ -1112,6 +1178,7 @@ for (const role of ["online","remote_control_enabled","heater_active","pump_acti
 set("timer_running","on",{remaining_seconds:754});
 set("operating_state","Manual control",{heater_control_mode:"auto",active_temperature_source:"tank",timer_remaining_seconds:754,current_window:2});
 set("heater_mode","auto",{options:["auto","mash","manual"]});
+set("active_temperature_sensor","tank",{options:["tank","pump"]});
 set("firmware","V2.2.1");
 set("last_seen",new Date().toISOString());
 set("recipe","unknown");
@@ -1134,7 +1201,10 @@ const hass = {
       const active=service==="turn_on";
       set(role,active?"on":"off");
       set(role+"_active",active?"on":"off");
-    } else if (domain==="select") {
+    } else if (domain==="select" && role==="active_temperature_sensor") {
+      set("active_temperature_sensor",data.option);
+      set("operating_state","Manual control",{active_temperature_source:data.option});
+    } else if (domain==="select" && role==="heater_mode") {
       set("heater_mode",data.option);
       set("operating_state","Manual control",{heater_control_mode:data.option});
     }
@@ -1145,7 +1215,7 @@ const hass = {
 function sync() {
   set("heater_percentage",!online || states[map.heater_mode].state!=="manual" ? "unavailable" : states[map.heater_percentage_reading].state);
   if (!online) {
-    for (const role of ["target_temperature","pump_percentage","heater","pump","heater_mode"]) set(role,"unavailable");
+    for (const role of ["target_temperature","pump_percentage","heater","pump","heater_mode","active_temperature_sensor"]) set(role,"unavailable");
   }
   hass.states={...states};
   card.hass=hass;
@@ -1160,6 +1230,7 @@ document.querySelector("#connection").onclick=() => {
     set("pump_percentage",states[map.pump_percentage_reading].state);
     set("heater",states[map.heater_active].state);set("pump",states[map.pump_active].state);
     set("heater_mode",states[map.operating_state].attributes.heater_control_mode);
+    set("active_temperature_sensor",states[map.operating_state].attributes.active_temperature_source);
     set("last_seen",new Date().toISOString());
   }
   document.querySelector("#connection").textContent=online?"Simuler une déconnexion":"Reconnecter la cuve";

@@ -2,7 +2,7 @@
 
 This client uses the web application's private Livewire protocol. It does not
 claim an official API contract. Signed snapshots remain unchanged in requests.
-Only the six controls observed on the manual brewing screen are exposed.
+Only controls observed on the manual brewing screen are exposed.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import Any
 import aiohttp
 from yarl import URL
 
-from .models import DeviceInfo, DeviceState, as_bool
+from .models import REGULATION_SOURCES, DeviceInfo, DeviceState, as_bool
 from .session import (
     ORIGIN,
     BrewtoolsError,
@@ -212,8 +212,12 @@ def _parse_state(device: DeviceInfo, html: str) -> DeviceState:
     if update_url is None or update_url.path != "/livewire/update":
         raise UnsupportedDevice("The Brewtools dashboard uses an unsupported update endpoint.")
     nested = data.get("deviceSnapshot")
+    active_sensor_ui = data.get("activeTemperatureSensor")
     values = dict(nested) if isinstance(nested, dict) else {}
     values.update(data)
+    # Preserve the top-level field's original absence: inheriting it from the
+    # nested device snapshot would manufacture agreement between the two.
+    values["activeTemperatureSensor"] = active_sensor_ui
     # Read-only derived metadata. Never alter the signed snapshot sent back to
     # Livewire, and never infer an undocumented activeTemperatureSensor enum.
     values["activeTemperatureSource"] = parser.active_temperature_source
@@ -253,7 +257,11 @@ def _finite_number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def _command_value(command: str, value: Any) -> bool | int | float:
+def _command_value(command: str, value: Any) -> bool | int | float | str:
+    if command == "active_temperature_sensor":
+        if not isinstance(value, str) or value not in REGULATION_SOURCES:
+            raise CommandRejected("The regulation source must be tank or pump.")
+        return value
     if command in {"heater_enabled", "pump_enabled"}:
         if not isinstance(value, bool):
             raise CommandRejected("This control requires a boolean value.")
@@ -279,7 +287,9 @@ def _command_value(command: str, value: Any) -> bool | int | float:
     return int(number)
 
 
-def _matches(state: DeviceState, command: str, value: bool | int | float) -> bool:
+def _matches(state: DeviceState, command: str, value: bool | int | float | str) -> bool:
+    if command == "active_temperature_sensor":
+        return state.regulation_source == value
     key = {
         "heater_enabled": "heaterState",
         "pump_enabled": "pumpState",
@@ -297,7 +307,15 @@ def _matches(state: DeviceState, command: str, value: bool | int | float) -> boo
     return number is not None and math.isclose(number, value, rel_tol=0, abs_tol=0.001)
 
 
-def _command_call(command: str, value: bool | int | float) -> dict[str, Any]:
+def _command_call(command: str, value: bool | int | float | str) -> dict[str, Any]:
+    if command == "active_temperature_sensor":
+        # These exact card-click methods were observed in the authenticated DOM.
+        # The numeric sensor enum is deliberately not inferred from their labels.
+        return {
+            "path": "",
+            "method": {"tank": "onTankCardClick", "pump": "onPumpCardClick"}[value],
+            "params": [],
+        }
     method = {
         "heater_enabled": "setHeaterState",
         "pump_enabled": "setPumpState",
@@ -476,6 +494,9 @@ class BrewtoolsClient:
                 raise CommandRejected("Heater power can be changed only in manual heater mode.")
             if command == "target_temperature" and before.temperature_unit != "°C":
                 raise CommandRejected("Temperature commands require the brewer to use Celsius.")
+            if command == "active_temperature_sensor" and before.regulation_source is None:
+                raise CommandRejected("The brewer's current regulation source is unknown or inconsistent.")
+            previous_sensor_token = before.regulation_sensor_token
             if _matches(before, command, desired):
                 return before
             payload = {
@@ -520,6 +541,10 @@ class BrewtoolsClient:
                     and current.last_seen is not None
                     and current.last_seen > before.last_seen
                     and _matches(current, command, desired)
+                    and (
+                        command != "active_temperature_sensor"
+                        or current.regulation_sensor_token != previous_sensor_token
+                    )
                 ):
                     return current
             raise CommandUncertain(

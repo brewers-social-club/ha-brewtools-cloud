@@ -6,10 +6,10 @@
 import {
   resolveEntities, stateNumber, boolState, isAvailable, temperatureUnit,
   convertTemperature, numberConstraints, buildServiceCall, timerRemaining,
-} from "./brewtools-card-utils.js?v=0.2.1";
-import { STYLES } from "./brewtools-panel-styles.js?v=0.2.1";
+} from "./brewtools-card-utils.js?v=0.2.2";
+import { STYLES } from "./brewtools-panel-styles.js?v=0.2.2";
 
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const FONT_URL = new URL("./assets/teko-latin-600.woff", import.meta.url).href;
 if (typeof FontFace !== "undefined" && !Array.from(document.fonts).some(f => f.family === "Brewtools Panel")) {
   const face = new FontFace("Brewtools Panel", "url(" + JSON.stringify(FONT_URL) + ")", {weight: "600", display: "swap"});
@@ -31,8 +31,8 @@ const LOGO = '<svg viewBox="0 0 108 84" aria-hidden="true"><path fill="currentCo
 const MARKUP = [
   '<ha-card><div class="instrument">',
   '<div class="logo" title="Brewtools — panneau communautaire">' + LOGO + '</div>',
-  '<section class="reading"><h2 class="caption">TEMPÉRATURE - <span class="source" id="source-name">SONDE</span></h2>',
-  '<button class="temperature-button" data-action="readings" title="Voir les températures"><span class="temperature"><span id="main-value">—</span><span class="unit">°C</span></span></button></section>',
+  '<section class="reading"><h2 class="caption">TEMPÉRATURE - <button class="source source-button" id="source-button" data-action="sensor" title="Choisir la sonde de régulation" disabled><span id="source-name">SONDE</span></button></h2>',
+  '<button class="temperature-button" data-action="readings" title="Voir les températures"><span class="temperature"><span id="main-value">—</span><span class="unit">°C</span></span></button><span class="regulation-note" id="regulation-note" hidden></span></section>',
   '<section class="target" id="target-box"><h2 class="caption">TEMPÉRATURE CIBLE</h2><button data-action="target" id="target-button" disabled title="Régler la consigne">',
   '<span class="temperature"><span id="target-value">—</span><span class="unit">°C</span></span></button></section>',
   '<section class="auxiliary"><h2 class="caption" id="aux-caption">MINUTERIE</h2><div class="aux-value timer" id="aux-value"><span id="aux-number">—:—</span><span class="small-unit" id="aux-unit">min</span></div></section>',
@@ -55,7 +55,8 @@ const MARKUP = [
 ].join("");
 
 const labels = {auto: "AUTO", mash: "EMPÂTAGE", manual: "MANUEL"};
-const controlLabels = {heater: "Chauffe", pump: "Pompe", heater_percentage: "Puissance de chauffe", pump_percentage: "Vitesse de pompe", target_temperature: "Température cible", heater_mode: "Régulation"};
+const sensorLabels = {tank: "Cuve (Tank)", pump: "Pompe (Pump)"};
+const controlLabels = {heater: "Chauffe", pump: "Pompe", heater_percentage: "Puissance de chauffe", pump_percentage: "Vitesse de pompe", target_temperature: "Température cible", heater_mode: "Régulation", active_temperature_sensor: "Sonde de régulation"};
 const errors = {
   control_unavailable: "Commande indisponible. Vérifie le contrôle distant et le mode manuel du B150.",
   missing_control: "Cette commande n’a pas été trouvée pour le B150 sélectionné.",
@@ -188,17 +189,24 @@ export class BrewtoolsPanelCard extends HTMLElement {
     const fallback = this._state("operating_state")?.attributes?.heater_control_mode;
     return Object.hasOwn(labels, fallback) ? fallback : null;
   }
+  _regulationSource() {
+    const state = this._state("active_temperature_sensor");
+    if (isAvailable(state) && Object.hasOwn(sensorLabels, state.state)) return state.state;
+    const source = this._state("operating_state")?.attributes?.active_temperature_source;
+    return Object.hasOwn(sensorLabels, source) ? source : null;
+  }
   _source() {
     if (this._config?.primary_sensor !== "auto") return this._config.primary_sensor;
-    const source = this._state("operating_state")?.attributes?.active_temperature_source;
-    return source === "tank" || source === "pump" ? source : null;
+    return this._regulationSource();
   }
-  _can(role) {
+  _can(role, requestedValue) {
     if (!this._hass || !this._mapping || this._pending || this._preview || !this._fresh()) return false;
     const state = this._state(role);
     let value;
-    if (role === "heater" || role === "pump") value = true;
+    if (requestedValue !== undefined) value = requestedValue;
+    else if (role === "heater" || role === "pump") value = true;
     else if (role === "heater_mode") value = this._mode() || "auto";
+    else if (role === "active_temperature_sensor") value = state?.state;
     else if (role === "target_temperature") value = this._temperature(role) ?? 68;
     else value = stateNumber(state) ?? 0;
     try {
@@ -239,7 +247,15 @@ export class BrewtoolsPanelCard extends HTMLElement {
       }
     }
     const source = this._source();
+    const regulation = this._regulationSource();
     this._text("source-name", source === "tank" ? "CUVE" : source === "pump" ? "POMPE" : "SONDE");
+    const sourceButton = this._el("source-button");
+    sourceButton.disabled = !this._can("active_temperature_sensor");
+    sourceButton.title = regulation ? "Choisir la sonde de régulation · actuellement : " + sensorLabels[regulation] : "Sonde de régulation inconnue";
+    sourceButton.setAttribute("aria-label", sourceButton.title);
+    const note = this._el("regulation-note");
+    note.hidden = this._config.primary_sensor === "auto" || source === regulation;
+    note.textContent = "Régulation : " + (regulation === "tank" ? "cuve" : regulation === "pump" ? "pompe" : "inconnue");
     const actual = source ? this._temperature(source + "_temperature") : null;
     this._text("main-value", actual === null ? "—" : actual.toFixed(1).replace(".", ","));
     const target = this._temperature("target_temperature_reading") ?? this._temperature("target_temperature");
@@ -258,6 +274,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     this._el("error-bar").hidden = !this._error;
     this._text("error-text", this._error);
     if (this._dialogType === "readings") this._paintReadings();
+    if (this._dialogType === "sensor") this._paintSensorChoices();
   }
 
   _formatTarget(value) { return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ","); }
@@ -347,6 +364,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     if (action === "cycle") { this._aux = (this._aux + 1) % 3; this._refresh(); }
     else if (action === "home") { this._aux = 0; this._closeDialog(); this._refresh(); }
     else if (action === "readings") this._openReadings(button);
+    else if (action === "sensor") this._openSensor(button);
     else if (action === "target") this._openKeypad("target_temperature", button);
     else if (action === "heater-value") this._openKeypad("heater_percentage", button);
     else if (action === "pump-value") this._openKeypad("pump_percentage", button);
@@ -363,6 +381,10 @@ export class BrewtoolsPanelCard extends HTMLElement {
     try {
       if (!this._fresh()) throw Object.assign(new Error("Données périmées : vérifie la connexion du B150."), {code: "control_unavailable"});
       const call = buildServiceCall(role, value, this._hass?.states || {}, this._mapping || {});
+      if (role === "active_temperature_sensor" && value === this._state(role)?.state) {
+        this._closeDialog();
+        return;
+      }
       this._pending = {role, value};
       this._error = "";
       this._closeDialog();
@@ -461,6 +483,29 @@ export class BrewtoolsPanelCard extends HTMLElement {
     this._el("dialog").querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => this._send("heater_mode", button.dataset.mode)));
   }
 
+  _openSensor(opener) {
+    if (!this._can("active_temperature_sensor")) return;
+    const descriptions = {tank: "Température mesurée dans la cuve.", pump: "Température mesurée à la pompe."};
+    const body = this._heading("Sonde de régulation")
+      + '<p class="info-note">En Auto ou Empâtage, la température de cette sonde est comparée à la consigne.</p>'
+      + '<div class="menu-list">' + Object.keys(sensorLabels).map(source => '<button class="menu-choice sensor-choice" data-source="' + source + '" aria-pressed="false">' + sensorLabels[source] + '<small>' + descriptions[source] + '</small></button>').join("") + '</div>';
+    this._openDialog("sensor", "menu", body, opener);
+    this._el("dialog").querySelectorAll("[data-source]").forEach(button => button.addEventListener("click", () => {
+      if (!button.disabled) this._send("active_temperature_sensor", button.dataset.source);
+    }));
+    this._paintSensorChoices();
+  }
+
+  _paintSensorChoices() {
+    const current = this._state("active_temperature_sensor")?.state;
+    this._el("dialog").querySelectorAll("[data-source]").forEach(button => {
+      const selected = current === button.dataset.source;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.disabled = !this._can("active_temperature_sensor", button.dataset.source);
+    });
+  }
+
   _openReadings(opener) {
     const cells = [["tank_temperature", "CUVE"], ["pump_temperature", "POMPE"], ["return_temperature", "RETOUR"], ["mash_temperature", "EMPÂTAGE"]];
     const body = this._heading("TEMPÉRATURES & ÉTAT") + '<div class="info-grid">'
@@ -475,7 +520,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
       const value = this._temperature(role);
       this._text("info-" + role, value === null ? "—" : value.toFixed(1).replace(".", ",") + " °C");
     }
-    const source = this._state("operating_state")?.attributes?.active_temperature_source;
+    const source = this._regulationSource();
     this._text("info-source", source === "tank" ? "Sonde de régulation : cuve." : source === "pump" ? "Sonde de régulation : pompe." : "Sonde de régulation non indiquée par le Cloud.");
     const firmware = this._state("firmware");
     this._text("info-firmware", isAvailable(firmware) ? "Version logicielle " + firmware.state : "Version logicielle indisponible");

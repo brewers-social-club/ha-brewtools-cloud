@@ -1,4 +1,20 @@
-# Validation de Brewtools Cloud 0.2.1
+# Validation de Brewtools Cloud 0.2.2
+
+Date : **4 décembre 2026**.
+
+L’utilisateur a confirmé que le panneau se charge après la version 0.2.1. La version 0.2.2 ajoute le choix de sonde de régulation **Cuve / Pompe**, avec une nouvelle entité `select` : **23 entités au total**.
+
+Les liaisons `onTankCardClick` et `onPumpCardClick`, sans paramètres, ont été relevées dans le DOM du tableau de bord authentifié du B150. Aucune commutation physique n’a été envoyée pendant ce travail. La correspondance numérique de Pump n’est pas supposée : les tests utilisent notamment une valeur synthétique distincte pour vérifier cette indépendance.
+
+Les tests backend couvrent la corroboration de la source, la conservation de l’absence du champ supérieur, les valeurs invalides, les conditions de commande, l’absence d’envoi pour la source déjà active et la confirmation par une nouvelle télémétrie avec un identifiant de sonde réellement changé. Une pastille DOM cible avec les anciens identifiants ne suffit pas à confirmer la commande. **166 tests et 106 sous-tests** passent localement sur le client API, les modèles, les entités et les attributs du panneau.
+
+**20 tests JavaScript** passent localement. Les **15 scénarios navigateur** couvrent notamment l’ouverture du menu sans commande, la sélection unique, l’absence d’état optimiste, le choix actif sans nouvel envoi, les données périmées, l’écran non manuel, la déconnexion et l’indépendance du choix d’affichage `primary_sensor`. Les captures utilisent des données simulées.
+
+Les résultats complets de la version publiée sont consultables dans les workflows [Tests](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml) et [Validate](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/validate.yml). Le premier essai de changement de sonde depuis Home Assistant reste à valider sur le B150.
+
+---
+
+# Validation historique de Brewtools Cloud 0.2.1
 
 Date : **4 décembre 2026**.
 

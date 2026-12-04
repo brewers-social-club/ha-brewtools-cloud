@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_when_setup
 from homeassistant.util.hass_dict import HassKey
 
-CARD_VERSION = "0.2.1"
+CARD_VERSION = "0.2.2"
 FRONTEND_PATH = Path(__file__).parent / "frontend"
 FRONTEND_URL = "/brewtools_cloud"
 CARD_PATH = FRONTEND_PATH / "brewtools-panel-card.js"
@@ -123,8 +123,8 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     The integration also works without the frontend. The public static route
     contains only the card source and assets, never account credentials or device data.
     Device state and commands use the authenticated Home Assistant connection.
-    Lovelace awaits module resources before rendering cards; global extra modules
-    do not provide that loading order. YAML resources remain user managed.
+    The card participates in Lovelace's resource loading and custom-card lifecycle,
+    rather than loading as an extra global script. YAML resources remain user managed.
     """
     registration = hass.data.setdefault(DATA_FRONTEND, _FrontendRegistration())
     missing = {frontend.DOMAIN, LOVELACE_DOMAIN} - hass.config.components

@@ -10,7 +10,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
     coordinator = entry.runtime_data
     state = coordinator.data
     return {
-        "integration_version": "0.2.1",
+        "integration_version": "0.2.2",
         "last_update_success": coordinator.last_update_success,
         "controls_enabled": coordinator.control_enabled,
         "poll_interval_seconds": coordinator.update_interval.total_seconds() if coordinator.update_interval else None,

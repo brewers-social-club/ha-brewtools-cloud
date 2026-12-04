@@ -70,6 +70,23 @@ def test_numeric_enum_and_snapshot_source_cannot_override_the_dom():
     assert _parse_state(DEVICE, document).get("activeTemperatureSource") is None
 
 
+def test_missing_ui_sensor_field_is_not_filled_from_device_snapshot():
+    raw_snapshot = json.loads((Path(__file__).parent / "fixtures/dashboard_snapshot.json").read_text())
+    raw_snapshot["data"].pop("activeTemperatureSensor")
+    raw = json.dumps(raw_snapshot)
+    document = (
+        '<html><meta name="csrf-token" content="fixture-csrf-token">'
+        f'<div wire:snapshot="{html.escape(raw, quote=True)}">{_card("tank")}</div>'
+        '<script data-update-uri="/livewire/update"></script></html>'
+    )
+    state = _parse_state(DEVICE, document)
+    assert state.get("activeTemperatureSensor") is None
+    assert state.get("deviceSnapshot")["activeTemperatureSensor"] == 0
+    assert state.regulation_sensor_token is None
+    assert state.regulation_source is None
+    assert state.snapshot == raw
+
+
 def test_closing_card_ends_the_source_scope():
     document, _ = _dashboard(
         _card("tank", selected=False)
@@ -97,6 +114,8 @@ def _coordinator(**changes):
         "currentState": "Manual control",
         "heaterControlMode": 2,
         "activeTemperatureSource": "tank",
+        "activeTemperatureSensor": 0,
+        "deviceSnapshot": {"activeTemperatureSensor": 0},
         "timerTimeMinutes": 12,
         "timerTimeSeconds": 34,
         "timerIsRunning": False,
@@ -159,6 +178,17 @@ def test_missing_or_unrecognized_metadata_stays_unknown():
     coordinator.data = None
     assert operating.extra_state_attributes is None
     assert timer.extra_state_attributes is None
+
+
+@pytest.mark.parametrize("ui,device,expected", [
+    (0, 0, "tank"), (37, 37, "tank"), (37, 0, None), (0, 37, None),
+    (False, 0, None), (0, False, None), (True, True, None),
+    ("0", "0", None), (0.0, 0.0, None), (None, 0, None), (0, None, None),
+])
+def test_panel_source_requires_corroborated_strict_device_value(ui, device, expected):
+    coordinator = _coordinator(activeTemperatureSensor=ui, deviceSnapshot={"activeTemperatureSensor": device})
+    assert _operating_sensor(coordinator).extra_state_attributes["active_temperature_source"] == expected
+    coordinator.async_set_value.assert_not_awaited()
 
 
 def test_other_entities_do_not_gain_panel_attributes_or_new_entities():
