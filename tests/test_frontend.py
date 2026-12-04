@@ -239,7 +239,7 @@ async def test_resource_failure_can_retry_without_registering_route_twice(fronte
     assert len(resources.async_items()) == 1
 
 
-@pytest.mark.enable_socket
+@pytest.mark.usefixtures("socket_enabled")
 async def test_actual_ha_http_serves_registered_module_helpers_and_font(frontend_hass):
     """Catch incorrect folder routing and missing release assets with real HTTP GETs."""
     hass = frontend_hass
