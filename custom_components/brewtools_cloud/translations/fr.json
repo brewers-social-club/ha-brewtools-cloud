@@ -1,0 +1,164 @@
+{
+  "title": "Brewtools Cloud",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Brewtools Cloud",
+        "description": "Connectez le compte Brewtools Cloud auquel votre cuve Pro est associée.",
+        "data": {
+          "username": "Adresse e-mail",
+          "password": "Mot de passe"
+        }
+      },
+      "device": {
+        "title": "Choisir une cuve",
+        "data": {
+          "system_id": "Cuve de brassage"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnecter Brewtools Cloud",
+        "description": "Saisissez les identifiants d’un compte contenant la même cuve.",
+        "data": {
+          "username": "Adresse e-mail",
+          "password": "Mot de passe"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Connexion à Brewtools Cloud impossible. Réessayez plus tard.",
+      "invalid_auth": "L’adresse e-mail ou le mot de passe Brewtools Cloud est refusé.",
+      "email_unverified": "Validez votre adresse e-mail dans Brewtools Cloud avant la connexion.",
+      "inactive_account": "Ce compte Brewtools Cloud est inactif.",
+      "no_devices": "Aucun système trouvé. Associez votre B150 Pro à ce compte dans Brewtools Cloud.",
+      "unsupported_device": "Ce système ne présente pas le tableau de bord de brassage Pro pris en charge.",
+      "wrong_device": "Ce compte ne contient pas la cuve déjà configurée."
+    },
+    "abort": {
+      "already_configured": "Cette cuve est déjà configurée.",
+      "reauth_successful": "Le compte Brewtools Cloud est reconnecté.",
+      "reauth_wrong_account": "Choisissez un compte contenant la cuve configurée initialement."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options Brewtools Cloud",
+        "data": {
+          "enable_control": "Activer les commandes Home Assistant",
+          "scan_interval": "Intervalle d’actualisation (secondes)"
+        },
+        "data_description": {
+          "enable_control": "L’autorisation de commande à distance de Brewtools reste nécessaire.",
+          "scan_interval": "De 10 à 120 secondes ; 20 par défaut."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "tank_temperature": {
+        "name": "Température cuve"
+      },
+      "pump_temperature": {
+        "name": "Température pompe"
+      },
+      "return_temperature": {
+        "name": "Température retour"
+      },
+      "mash_temperature": {
+        "name": "Température empâtage"
+      },
+      "target_temperature": {
+        "name": "Consigne remontée"
+      },
+      "heater_percentage": {
+        "name": "Réglage de puissance de chauffe"
+      },
+      "pump_percentage": {
+        "name": "Réglage de vitesse de pompe"
+      },
+      "operating_state": {
+        "name": "Mode de fonctionnement"
+      },
+      "firmware": {
+        "name": "Version du logiciel"
+      },
+      "last_seen": {
+        "name": "Dernière réception de la cuve"
+      },
+      "recipe": {
+        "name": "Recette"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Connexion"
+      },
+      "remote_control_enabled": {
+        "name": "Contrôle à distance autorisé"
+      },
+      "heater_active": {
+        "name": "Chauffe activée"
+      },
+      "pump_active": {
+        "name": "Pompe activée"
+      },
+      "timer_running": {
+        "name": "Minuteur en cours"
+      }
+    },
+    "number": {
+      "target_temperature": {
+        "name": "Consigne de température"
+      },
+      "heater_percentage": {
+        "name": "Réglage de puissance de chauffe"
+      },
+      "pump_percentage": {
+        "name": "Réglage de vitesse de pompe"
+      }
+    },
+    "switch": {
+      "heater": {
+        "name": "Chauffe"
+      },
+      "pump": {
+        "name": "Pompe"
+      }
+    },
+    "select": {
+      "heater_mode": {
+        "name": "Mode de régulation de chauffe",
+        "state": {
+          "auto": "Automatique",
+          "mash": "Empâtage",
+          "manual": "Manuel"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "control_unavailable": {
+      "message": "La commande nécessite une cuve connectée, des données récentes, le contrôle à distance Brewtools autorisé et l’écran de brassage manuel. Les commandes Home Assistant doivent aussi être activées."
+    },
+    "invalid_value": {
+      "message": "La valeur demandée ne respecte pas la plage ou le pas autorisé."
+    },
+    "invalid_option": {
+      "message": "Ce mode de régulation de chauffe n’est pas pris en charge."
+    },
+    "command_rejected": {
+      "message": "Brewtools a refusé la commande ou les conditions actuelles ne l’autorisent pas. Vérifiez la cuve dans Brewtools Cloud."
+    },
+    "command_uncertain": {
+      "message": "La commande a pu être envoyée, mais la cuve n’a pas confirmé l’état demandé. Vérifiez la cuve avant de réessayer. L’intégration n’a pas renvoyé la commande."
+    },
+    "authentication_expired": {
+      "message": "La session Brewtools Cloud a expiré. Reconnectez le compte dans l’intégration."
+    },
+    "cannot_connect": {
+      "message": "Connexion à Brewtools Cloud impossible. Réessayez plus tard."
+    }
+  }
+}

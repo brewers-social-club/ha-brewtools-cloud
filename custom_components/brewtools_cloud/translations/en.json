@@ -1,0 +1,164 @@
+{
+  "title": "Brewtools Cloud",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Brewtools Cloud",
+        "description": "Sign in with the account that owns your Brewtools Pro system.",
+        "data": {
+          "username": "Email address",
+          "password": "Password"
+        }
+      },
+      "device": {
+        "title": "Choose a system",
+        "data": {
+          "system_id": "Brewing system"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect Brewtools Cloud",
+        "description": "Enter credentials for an account containing the same system.",
+        "data": {
+          "username": "Email address",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to connect to Brewtools Cloud. Try again later.",
+      "invalid_auth": "The Brewtools Cloud email or password was rejected.",
+      "email_unverified": "Verify your email address in Brewtools Cloud before connecting.",
+      "inactive_account": "This Brewtools Cloud account is inactive.",
+      "no_devices": "No system was found. Associate your B150 Pro with this account in Brewtools Cloud.",
+      "unsupported_device": "This system does not use the supported Pro brewing dashboard.",
+      "wrong_device": "This account does not contain the system already configured."
+    },
+    "abort": {
+      "already_configured": "This system is already configured.",
+      "reauth_successful": "Brewtools Cloud reauthentication successful.",
+      "reauth_wrong_account": "Choose an account containing the originally configured system."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Brewtools Cloud options",
+        "data": {
+          "enable_control": "Enable Home Assistant controls",
+          "scan_interval": "Refresh interval (seconds)"
+        },
+        "data_description": {
+          "enable_control": "Brewtools remote authorization is still required.",
+          "scan_interval": "From 10 to 120 seconds; default 20."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "tank_temperature": {
+        "name": "Tank temperature"
+      },
+      "pump_temperature": {
+        "name": "Pump temperature"
+      },
+      "return_temperature": {
+        "name": "Return temperature"
+      },
+      "mash_temperature": {
+        "name": "Mash temperature"
+      },
+      "target_temperature": {
+        "name": "Reported target temperature"
+      },
+      "heater_percentage": {
+        "name": "Heater power setting"
+      },
+      "pump_percentage": {
+        "name": "Pump speed setting"
+      },
+      "operating_state": {
+        "name": "Operating state"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "last_seen": {
+        "name": "Last device update"
+      },
+      "recipe": {
+        "name": "Recipe"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Connection"
+      },
+      "remote_control_enabled": {
+        "name": "Remote control allowed"
+      },
+      "heater_active": {
+        "name": "Heater enabled"
+      },
+      "pump_active": {
+        "name": "Pump enabled"
+      },
+      "timer_running": {
+        "name": "Timer running"
+      }
+    },
+    "number": {
+      "target_temperature": {
+        "name": "Target temperature"
+      },
+      "heater_percentage": {
+        "name": "Heater power setting"
+      },
+      "pump_percentage": {
+        "name": "Pump speed setting"
+      }
+    },
+    "switch": {
+      "heater": {
+        "name": "Heater"
+      },
+      "pump": {
+        "name": "Pump"
+      }
+    },
+    "select": {
+      "heater_mode": {
+        "name": "Heater control mode",
+        "state": {
+          "auto": "Automatic",
+          "mash": "Mash",
+          "manual": "Manual"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "control_unavailable": {
+      "message": "Control requires a connected system, recent telemetry, Brewtools remote authorization and the manual brewing screen. Home Assistant controls must also be enabled."
+    },
+    "invalid_value": {
+      "message": "The requested value is outside the allowed range or precision."
+    },
+    "invalid_option": {
+      "message": "This heater control mode is not supported."
+    },
+    "command_rejected": {
+      "message": "Brewtools rejected the command or its current conditions do not allow it. Check the system in Brewtools Cloud."
+    },
+    "command_uncertain": {
+      "message": "The command may have been sent but the device did not confirm the requested state. Check the system before trying again. The integration did not resend it."
+    },
+    "authentication_expired": {
+      "message": "The Brewtools Cloud session expired. Reauthenticate the integration."
+    },
+    "cannot_connect": {
+      "message": "Unable to connect to Brewtools Cloud. Try again later."
+    }
+  }
+}

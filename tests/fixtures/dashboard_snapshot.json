@@ -1,0 +1,114 @@
+{
+  "data": {
+    "activeTemperatureSensor": 0,
+    "brewingChartHistoryLoaded": true,
+    "chartLevel": 0,
+    "cmdSendt": [
+      [],
+      {
+        "s": "arr"
+      }
+    ],
+    "currentStageText": null,
+    "currentState": "Manual control",
+    "currentWindow": 2,
+    "device": [
+      null,
+      {
+        "class": "App\\Models\\Device",
+        "key": 42,
+        "s": "mdl"
+      }
+    ],
+    "deviceId": 42,
+    "deviceMcu": "000000000000000000000000000000042",
+    "deviceName": "Brewtools B150pro",
+    "deviceOwnerId": 7,
+    "deviceSnapshot": [
+      {
+        "activeTemperatureSensor": 0,
+        "heaterPercentage": 29,
+        "heaterState": false,
+        "pumpPercentage": 0,
+        "pumpState": false,
+        "temperatureSetpoint": "68.00"
+      },
+      {
+        "s": "arr"
+      }
+    ],
+    "editSettings": [
+      [],
+      {
+        "s": "arr"
+      }
+    ],
+    "firmwarePackageVersion": "V2.2.1",
+    "heaterControlMode": 2,
+    "heaterPercentage": 29,
+    "heaterState": false,
+    "id": 42,
+    "isDeviceOffline": false,
+    "isRemoteControlActivated": true,
+    "isResettingTimer": false,
+    "lastChartDispatchAt": null,
+    "lastDataReceivedAt": [
+      "2026-12-04T13:52:14+01:00",
+      {
+        "s": "cbn",
+        "type": "illuminate"
+      }
+    ],
+    "lastSyncedRecipeMainStage": null,
+    "newSetting": null,
+    "pendingCommands": [
+      [],
+      {
+        "s": "arr"
+      }
+    ],
+    "pumpPercentage": 0,
+    "pumpState": false,
+    "recipeMainStage": null,
+    "recipeName": null,
+    "recipeSecondaryDescription": null,
+    "recipeSecondaryTimerLabel": null,
+    "recipeSecondaryTimerSeconds": null,
+    "recipeShowTimers": false,
+    "recipeSteps": [
+      [],
+      {
+        "s": "arr"
+      }
+    ],
+    "recipeTimerLabel": null,
+    "rootTopic": "BT",
+    "setting": null,
+    "skipChartDataInResponse": false,
+    "targetTemperature": "68.00",
+    "temperatureMash": 0,
+    "temperaturePump": "15.81",
+    "temperatureReturn": "15.88",
+    "temperatureSetpoint": "68.00",
+    "temperatureSetpointInput": "",
+    "temperatureTank": "16.38",
+    "temperatureUnit": 0,
+    "timerAction": null,
+    "timerIsRunning": false,
+    "timerTimeMinutes": 0,
+    "timerTimeSeconds": 0
+  },
+  "memo": {
+    "assets": [],
+    "children": [],
+    "errors": [],
+    "id": "fixture-component",
+    "locale": "en",
+    "method": "GET",
+    "name": "devices.brewing-dashboard",
+    "path": "systems/42",
+    "release": "a-a-a",
+    "scripts": []
+  },
+  "checksum": "fixture-checksum-not-valid-on-production"
+}

@@ -1,0 +1,76 @@
+# Validation de Brewtools Cloud 0.1.0
+
+Date : **4 décembre 2026**.
+
+Cette livraison contient une intégration Home Assistant installable, son code source, ses tests et sa documentation. Les vérifications automatiques réussissent. La connexion avec le client Python et l'exécution des commandes restent à valider de bout en bout sur l'installation Home Assistant et le B150 de l'utilisateur.
+
+## Résultats automatisés
+
+| Environnement | Périmètre | Résultat |
+| --- | --- | --- |
+| Python 3.14.10, Home Assistant 2026.10.4 | Suite complète : client HTTP, authentification, modèle d'état, entités, configuration, réauthentification, options, registre d'appareils et cycle de chargement | **120 tests réussis**, ainsi que **113 sous-tests** ; aucun échec ni test ignoré. |
+| Python 3.14.10, Home Assistant 2026.12.0 | Client HTTP, authentification, modèle d'état et classes d'entités réelles de Home Assistant | **107 tests réussis**, ainsi que **113 sous-tests** ; aucun échec ni test ignoré. |
+
+Les rapports JUnit figurent dans `tests/results-ha-2026.10.xml` et `tests/results-ha-2026.12.xml`. Ils comptabilisent aussi les sous-tests : leurs totaux sont respectivement 233 et 220 cas.
+
+La suite complète emploie `pytest-homeassistant-custom-component==0.13.375`, dont les dépendances fixent Home Assistant à 2026.10.4. Ce paquet de tests n'est pas compatible avec certaines interfaces internes de Home Assistant 2026.12.0. Pour cette raison, le second environnement vérifie le client et les entités ; **le parcours complet de configuration n'y est pas déclaré testé**.
+
+### Ce que couvrent les tests
+
+- Authentification par formulaire JSON, cookies isolés, renouvellement borné de session, erreurs de compte et limitation de requêtes. Les essais HTTP utilisent un serveur TLS local et des réponses de test.
+- Découverte des appareils, analyse du tableau de bord Livewire, conservation du document signé, refus des composants, chemins, origines ou unités non reconnus.
+- Disponibilité selon l'état Cloud, la fraîcheur de télémétrie, l'autorisation distante et l'écran de fonctionnement manuel.
+- Validation des types, bornes et pas des six commandes ; pourcentage de chauffe limité au mode de régulation manuelle.
+- Envoi unique d'une commande, traitement des erreurs et absence de répétition automatique après un résultat incertain.
+- Confirmation par une nouvelle télémétrie portant un horodatage plus récent et la valeur attendue ; absence de modification optimiste de l'état.
+- Maintien de session de lecture auxiliaire : les erreurs transitoires du ping ne masquent pas un tableau de bord valide.
+- Création des **22 entités dans le registre réel de Home Assistant**, regroupement sous un appareil, unités et états, recette désactivée par défaut.
+- Configuration, détection des doublons, réauthentification dans l'entrée existante, options et rechargement.
+- Fermeture du client au déchargement, absence de commande lors du démarrage, temporisation après limitation de requêtes, diagnostics sans identifiants ou secrets.
+
+Les tests ne contactent ni le compte réel ni l'appareil réel. Les fixtures emploient des identifiants, jetons et documents signés fictifs.
+
+## Observations sur le matériel et le service réels
+
+Le tableau de bord authentifié d'un **Brewtools B150 Pro, firmware V2.2.1**, a été consulté dans le navigateur de l'utilisateur. Cela a permis de relever la structure réelle des données, les états de chauffe et de pompe, les températures, le nom de l'appareil, la découverte depuis la liste des systèmes et les contrôles de l'interface.
+
+Les méthodes et paramètres des commandes ont été relevés dans l'interface réelle. Le format des requêtes Livewire a été vérifié dans le script utilisé par le site. Les bornes de consigne observées sont **10 à 90 °C par pas de 0,1 °C**. Les détails et les sources sont consignés dans `docs/PROTOCOL.md`.
+
+**Aucune commande réelle de chauffe, de pompe ou de changement de consigne n'a été envoyée pendant le développement.** L'accès authentifié du navigateur ne constitue pas un essai du formulaire de connexion Python avec les identifiants réels de l'utilisateur.
+
+## Ce qui reste à vérifier après installation
+
+1. Ajouter l'intégration dans Home Assistant avec le compte Brewtools Cloud et sélectionner le B150.
+2. Vérifier la connexion, les températures et l'horodatage de dernière réception en les comparant au tableau de bord de la cuve.
+3. Vérifier que les commandes deviennent disponibles lorsque la cuve autorise le contrôle distant et affiche son écran de fonctionnement manuel.
+4. Effectuer un premier essai de commande en présence de la cuve, dans des conditions adaptées à son fonctionnement, puis vérifier l'état effectif et son retour dans Home Assistant.
+
+Un résultat de commande incertain indique qu'une commande a pu être appliquée sans confirmation reçue. Le code ne la renvoie pas automatiquement.
+
+## Reproduire les tests
+
+Ces commandes concernent le développement du projet. Elles ne sont pas nécessaires pour installer l'intégration dans Home Assistant.
+
+### Suite complète avec Home Assistant 2026.10.4
+
+Depuis la racine du projet, avec `uv` disponible :
+
+```bash
+uv venv --python 3.14 .venv
+uv pip install --python .venv/bin/python -r requirements-test.txt
+.venv/bin/python -m pytest -q
+```
+
+### Client et entités avec Home Assistant 2026.12.0
+
+Utiliser un environnement distinct :
+
+```bash
+uv venv --python 3.14 .venv-latest
+uv pip install --python .venv-latest/bin/python homeassistant==2026.12.0 pytest pytest-asyncio pytest-socket
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 .venv-latest/bin/python -m pytest -p pytest_asyncio.plugin -p pytest_socket -q tests/test_api.py tests/test_session.py tests/test_entities.py tests/test_models.py
+```
+
+## Limites de compatibilité
+
+Cette version utilise l'interface web interne de Brewtools Cloud, sans API publique documentée. Sa compatibilité peut évoluer avec le site. Le périmètre observé et implémenté est celui du B150 Pro, en Celsius, avec des commandes pendant le fonctionnement manuel. Les autres appareils, les versions antérieures de Home Assistant et les fonctions de recettes ne sont pas déclarés validés.

@@ -1,0 +1,36 @@
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local development environments
+.venv/
+.venv-*/
+venv/
+env/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local credentials, Home Assistant data and captured real sessions
+.env
+.env.*
+!.env.example
+secrets.yaml
+.storage/
+configuration.yaml
+home-assistant.log*
+*.har
+cookies*.txt
+cookies*.json
+
+# Built distributions
+dist/
+build/
+*.egg-info/
+*.zip

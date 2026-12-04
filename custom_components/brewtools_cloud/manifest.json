@@ -1,0 +1,14 @@
+{
+  "domain": "brewtools_cloud",
+  "name": "Brewtools Cloud",
+  "codeowners": [
+    "@brewers-social-club"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/brewers-social-club/ha-brewtools-cloud",
+  "integration_type": "device",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/brewers-social-club/ha-brewtools-cloud/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

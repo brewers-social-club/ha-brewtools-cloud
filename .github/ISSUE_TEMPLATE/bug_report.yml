@@ -1,0 +1,43 @@
+name: Signaler un problème
+description: Décrire un problème de connexion, de lecture ou de commande.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de préciser les versions et les étapes permettant de reproduire le problème.
+        Utilisez les diagnostics fournis par l'intégration. Ne joignez pas de mot de passe,
+        de cookie, de jeton ou de page HTML authentifiée complète.
+  - type: input
+    id: integration_version
+    attributes:
+      label: Version de Brewtools Cloud pour Home Assistant
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: home_assistant_version
+    attributes:
+      label: Version de Home Assistant
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Modèle Brewtools et firmware
+      placeholder: "B150 Pro — V2.2.1"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Comportement observé et résultat attendu
+      description: Précisez l'action, les étapes et le message d'erreur éventuel.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics et informations complémentaires
+      description: Vous pouvez joindre les diagnostics nettoyés téléchargés depuis Home Assistant.

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Original artwork, Copyright (c) 2026 Brewers Social Club. MIT License. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Brewtools Cloud community integration</title>
+  <desc id="desc">A brewing kettle with steam, a small controller and an amber lower band. Original community artwork, without manufacturer or Home Assistant branding.</desc>
+  <g stroke="#17383b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Steam. -->
+    <path d="M88 43c-13-13 13-19 0-32M128 43c-13-13 13-19 0-32M168 43c-13-13 13-19 0-32" fill="none"/>
+    <!-- Feet and side handles. -->
+    <path d="M76 212v31M180 212v31" fill="none"/>
+    <path d="M48 108H16v30h32M208 108h32v30h-32" fill="none"/>
+    <!-- Stainless vessel. -->
+    <path d="M48 89h160v113c0 18-36 28-80 28s-80-10-80-28Z" fill="#dce5e6"/>
+    <path d="M54 176h148v26c0 12-33 22-74 22s-74-10-74-22Z" fill="#f4aa35" stroke="none"/>
+    <path d="M48 89v113c0 18 36 28 80 28s80-10 80-28V89" fill="none"/>
+    <!-- Lid and knob. -->
+    <ellipse cx="128" cy="87" rx="80" ry="22" fill="#f7faf9"/>
+    <path d="M115 65v-7h26v7" fill="none"/>
+    <!-- Front controller: no text, to remain legible as a small UI icon. -->
+    <rect x="99" y="126" width="58" height="39" rx="8" fill="#17383b" stroke="none"/>
+    <path d="M110 139h24" stroke="#bce9dd" stroke-width="6"/>
+    <circle cx="144" cy="152" r="3" fill="#f4aa35" stroke="none"/>
+  </g>
+</svg>
