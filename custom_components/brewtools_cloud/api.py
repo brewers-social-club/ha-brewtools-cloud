@@ -43,6 +43,11 @@ KEEPALIVE_INTERVAL = 20.0
 CONFIRM_INTERVAL = 1.5
 CONFIRM_TIMEOUT = 12.0
 _SYSTEM_PATH = re.compile(r"^/systems/([0-9]+)(?:-[^/]+)?/?$")
+_VOID_ELEMENTS = frozenset({
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link",
+    "meta", "param", "source", "track", "wbr",
+})
+_TEMPERATURE_CARDS = {"temp-card-tank": "tank", "temp-card-pump": "pump"}
 
 
 class UnsupportedDevice(BrewtoolsError):
@@ -66,9 +71,27 @@ class _PageParser(HTMLParser):
         self.links: list[tuple[str, str]] = []
         self._href: str | None = None
         self._link_text: list[str] = []
+        self._elements: list[tuple[str, str | None]] = []
+        self._active_temperature_sources: set[str] = set()
+
+    @property
+    def active_temperature_source(self) -> str | None:
+        """Use the selected DOM label without guessing snapshot enum values."""
+        if len(self._active_temperature_sources) == 1:
+            return next(iter(self._active_temperature_sources))
+        return None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {key.lower(): value for key, value in attrs}
+        source = self._elements[-1][1] if self._elements else None
+        card_key = values.get("wire:key") or ""
+        if card_key.startswith("temp-card-"):
+            source = _TEMPERATURE_CARDS.get(card_key)
+        classes = set((values.get("class") or "").split())
+        if source is not None and {"fcs-label", "fcs-pill"} <= classes:
+            self._active_temperature_sources.add(source)
+        if tag not in _VOID_ELEMENTS:
+            self._elements.append((tag, source))
         if tag == "meta" and (values.get("name") or "").lower() == "csrf-token":
             self.csrf_token = values.get("content")
         if tag == "script" and values.get("data-update-uri"):
@@ -88,6 +111,10 @@ class _PageParser(HTMLParser):
             self.links.append((self._href, " ".join(" ".join(self._link_text).split())))
             self._href = None
             self._link_text = []
+        for index in range(len(self._elements) - 1, -1, -1):
+            if self._elements[index][0] == tag:
+                del self._elements[index:]
+                break
 
 
 def _parse_page(html: str) -> _PageParser:
@@ -187,6 +214,9 @@ def _parse_state(device: DeviceInfo, html: str) -> DeviceState:
     nested = data.get("deviceSnapshot")
     values = dict(nested) if isinstance(nested, dict) else {}
     values.update(data)
+    # Read-only derived metadata. Never alter the signed snapshot sent back to
+    # Livewire, and never infer an undocumented activeTemperatureSensor enum.
+    values["activeTemperatureSource"] = parser.active_temperature_source
     return DeviceState(
         device=device,
         values=values,
@@ -195,6 +225,22 @@ def _parse_state(device: DeviceInfo, html: str) -> DeviceState:
         csrf_token=csrf,
         update_url=str(update_url),
     )
+
+
+def timer_remaining_seconds(values: Mapping[str, Any]) -> int | None:
+    """Normalize the observed timer fields; malformed data stays unknown."""
+    minutes = values.get("timerTimeMinutes")
+    seconds = values.get("timerTimeSeconds")
+    if (
+        isinstance(minutes, bool)
+        or not isinstance(minutes, int)
+        or not 0 <= minutes <= 1440
+        or isinstance(seconds, bool)
+        or not isinstance(seconds, int)
+        or not 0 <= seconds <= 59
+    ):
+        return None
+    return minutes * 60 + seconds
 
 
 def _finite_number(value: Any) -> float | None:

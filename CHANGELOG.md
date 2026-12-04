@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0 — 2026-12-04
+
+### Panneau de pilotage manuel
+
+- Carte `custom:brewtools-panel-card` entièrement en français, inspirée de l'écran physique du B150 : fond anthracite brossé, grands chiffres, commandes bleues, voyants verts et curseurs métalliques.
+- Carte et police embarquées dans l'intégration, chargement automatique dans Home Assistant et éditeur visuel.
+- Détection des entités par leur registre et leur appareil, indépendante des noms personnalisés et des traductions.
+- Lecture de la sonde active indiquée par le Cloud, consigne tactile, modes Auto/Empâtage/Manuel, chauffe et pompe.
+- Pavé numérique tactile ; aucune commande pendant la saisie ou le déplacement du curseur, envoi à la validation seulement.
+- Conversion de la consigne vers l'unité de l'entité Home Assistant si celle-ci est en Fahrenheit ; l'écran reste en Celsius.
+- Minuterie du B150 en lecture seule et affichage alternatif des sondes retour/empâtage.
+- Données périmées, connexion interrompue et aperçu d'édition : commandes bloquées ; aucune valeur optimiste après un envoi.
+- Tableau de bord YAML prêt à importer et démonstration autonome avec données simulées.
+
+La vue concerne uniquement le fonctionnement manuel. Les boutons latéraux naviguent dans le panneau local ; ils ne changent pas le mode de fonctionnement du B150. Les réglages de minuterie et de sonde de régulation restent sur la cuve.
+
 ## 0.1.0 — 2026-12-04
 
 Première publication communautaire pour le Brewtools B150 Pro via Brewtools Cloud.

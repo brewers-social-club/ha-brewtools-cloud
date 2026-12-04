@@ -1,0 +1,9 @@
+title: Brewtools
+views:
+  - title: Pilotage
+    path: brewtools
+    icon: mdi:gesture-tap
+    type: panel
+    cards:
+      - type: custom:brewtools-panel-card
+        show_status: true

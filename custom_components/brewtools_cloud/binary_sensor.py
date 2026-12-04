@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import timer_remaining_seconds
 from .coordinator import BrewtoolsCoordinator
 from .entity import BrewtoolsEntity
 from .models import as_bool
@@ -71,6 +72,14 @@ class BrewtoolsBinarySensor(BrewtoolsEntity, BinarySensorEntity):
     """Expose confirmed activity, separately from writable controls."""
 
     entity_description: BrewtoolsBinaryDescription
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int | None] | None:
+        """Keep the reported timer value read-only, including when paused."""
+        state = self._state
+        if self.entity_description.key != "timer_running" or state is None:
+            return None
+        return {"remaining_seconds": timer_remaining_seconds(state.values)}
 
     @property
     def available(self) -> bool:

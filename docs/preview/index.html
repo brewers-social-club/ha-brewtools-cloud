@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brewtools — pilotage manuel B150 Pro</title>
+<style>
+*{box-sizing:border-box}html{background:#101317;color-scheme:dark}body{margin:0;color:#e9edf0;font-family:Arial,Helvetica,sans-serif}
+main{max-width:1220px;margin:auto;padding:40px 32px 32px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:28px}
+.eyebrow{font-size:11px;letter-spacing:3px;color:#8b9ca8;font-weight:600;margin-bottom:10px}
+h1{font-size:27px;font-weight:500;letter-spacing:-.7px;margin:0}h1 span{color:#929ca5}
+.demo-tag{font-size:11px;white-space:nowrap;color:#c5b894;border:1px solid #625840;padding:8px 11px;border-radius:20px;background:#28241d}
+.panel-stage{max-width:1160px;margin:auto}
+.tools{margin-top:22px;display:flex;gap:10px;justify-content:space-between;align-items:center;color:#8d9ba6;font-size:12px}
+.tools p{margin:0;max-width:660px;line-height:1.55}.tools button{background:#1b222a;border:1px solid #394550;border-radius:7px;padding:10px 14px;color:#c7d7e3;cursor:pointer}
+.tools button.active{border-color:#28a3d1;color:#71d7ff}
+.notice{color:#64717c;font-size:11px;margin-top:24px;line-height:1.5}
+@media(max-width:600px){main{padding:24px 12px}header{display:block;margin-bottom:20px}h1{font-size:22px}.demo-tag{display:inline-block;margin-top:14px}.tools{align-items:flex-start;flex-direction:column}.tools p{font-size:11px}}
+</style>
+</head>
+<body><main>
+<header><div><div class="eyebrow">BREWERS SOCIAL CLUB</div><h1>Brewtools <span>/</span> Pilotage manuel</h1></div><div class="demo-tag">Démonstration · données simulées</div></header>
+<div class="panel-stage"><brewtools-panel-card></brewtools-panel-card></div>
+<div class="tools"><p>Touche la consigne, le mode de régulation ou un pourcentage. Les boutons et les curseurs fonctionnent ici avec une cuve simulée.</p><div><button id="connection">Simuler une déconnexion</button></div></div>
+<p class="notice">Aperçu de la carte Home Assistant. Aucun compte Brewtools ni appareil réel n’est connecté à cette démonstration.</p>
+</main>
+<script type="module">
+import "../../custom_components/brewtools_cloud/frontend/brewtools-panel-card.js";
+const card = document.querySelector("brewtools-panel-card");
+const roles = {
+  tank_temperature:["sensor","tank_temperature"],pump_temperature:["sensor","pump_temperature"],
+  return_temperature:["sensor","return_temperature"],mash_temperature:["sensor","mash_temperature"],
+  target_temperature_reading:["sensor","target_temperature"],heater_percentage_reading:["sensor","heater_percentage"],
+  pump_percentage_reading:["sensor","pump_percentage"],operating_state:["sensor","operating_state"],
+  firmware:["sensor","firmware"],last_seen:["sensor","last_seen"],recipe:["sensor","recipe"],
+  online:["binary_sensor","online"],remote_control_enabled:["binary_sensor","remote_control_enabled"],
+  heater_active:["binary_sensor","heater_active"],pump_active:["binary_sensor","pump_active"],timer_running:["binary_sensor","timer_running"],
+  target_temperature:["number","target_temperature"],heater_percentage:["number","heater_percentage"],
+  pump_percentage:["number","pump_percentage"],heater:["switch","heater"],pump:["switch","pump"],heater_mode:["select","heater_mode"],
+};
+const map = {}, entities = {}, states = {};
+for (const [role,[domain,key]] of Object.entries(roles)) {
+  const id = domain + ".demo_b150_" + key;
+  map[role] = id;
+  entities[id] = {entity_id:id,platform:"brewtools_cloud",device_id:"demo-b150",translation_key:key,unique_id:"42_"+key};
+  states[id] = {entity_id:id,state:"unknown",attributes:{friendly_name:"B150 · "+key},last_changed:new Date().toISOString(),last_updated:new Date().toISOString()};
+}
+const set = (role,state,attributes={}) => {
+  states[map[role]] = {...states[map[role]],state:String(state),attributes:{...states[map[role]].attributes,...attributes}};
+};
+for (const [role,value] of Object.entries({tank_temperature:65.1,pump_temperature:65.2,return_temperature:64.8,mash_temperature:64.9,target_temperature_reading:68,target_temperature:68})) set(role,value,{unit_of_measurement:"°C"});
+set("target_temperature",68,{min:10,max:90,step:0.1});
+for (const role of ["heater_percentage","heater_percentage_reading"]) set(role,78,{unit_of_measurement:"%",min:0,max:100,step:1});
+for (const role of ["pump_percentage","pump_percentage_reading"]) set(role,45,{unit_of_measurement:"%",min:0,max:100,step:1});
+for (const role of ["online","remote_control_enabled","heater_active","pump_active","heater","pump","timer_running"]) set(role,"on");
+set("timer_running","on",{remaining_seconds:754});
+set("operating_state","Manual control",{heater_control_mode:"auto",active_temperature_source:"tank",timer_remaining_seconds:754,current_window:2});
+set("heater_mode","auto",{options:["auto","mash","manual"]});
+set("firmware","V2.2.1");
+set("last_seen",new Date().toISOString());
+set("recipe","unknown");
+const calls = [];
+let rejectNext = false;
+let online = true;
+const hass = {
+  language:"fr",locale:{language:"fr",number_format:"system",time_format:"24"},states,entities,
+  devices:{"demo-b150":{id:"demo-b150",name:"Brewtools B150 Pro"}},
+  callWS:async () => Object.values(entities),
+  callService:async (domain,service,data) => {
+    calls.push({domain,service,data:{...data}});
+    await new Promise(resolve=>setTimeout(resolve,300));
+    if (rejectNext) { rejectNext=false; throw new Error("La cuve n’a pas confirmé la commande. Vérifie son état avant de réessayer."); }
+    const role=Object.keys(map).find(key=>map[key]===data.entity_id);
+    if (domain==="number") {
+      set(role,data.value);
+      set(role+"_reading",data.value);
+    } else if (domain==="switch") {
+      const active=service==="turn_on";
+      set(role,active?"on":"off");
+      set(role+"_active",active?"on":"off");
+    } else if (domain==="select") {
+      set("heater_mode",data.option);
+      set("operating_state","Manual control",{heater_control_mode:data.option});
+    }
+    set("last_seen",new Date().toISOString());
+    sync();
+  },
+};
+function sync() {
+  set("heater_percentage",!online || states[map.heater_mode].state!=="manual" ? "unavailable" : states[map.heater_percentage_reading].state);
+  if (!online) {
+    for (const role of ["target_temperature","pump_percentage","heater","pump","heater_mode"]) set(role,"unavailable");
+  }
+  hass.states={...states};
+  card.hass=hass;
+}
+card.setConfig({type:"custom:brewtools-panel-card",name:"B150 PRO",show_status:true});
+sync();
+document.querySelector("#connection").onclick=() => {
+  online=!online;
+  set("online",online?"on":"off");
+  if (online) {
+    set("target_temperature",states[map.target_temperature_reading].state);
+    set("pump_percentage",states[map.pump_percentage_reading].state);
+    set("heater",states[map.heater_active].state);set("pump",states[map.pump_active].state);
+    set("heater_mode",states[map.operating_state].attributes.heater_control_mode);
+    set("last_seen",new Date().toISOString());
+  }
+  document.querySelector("#connection").textContent=online?"Simuler une déconnexion":"Reconnecter la cuve";
+  document.querySelector("#connection").classList.toggle("active",!online);
+  sync();
+};
+window.__panelDemo={card,hass,states,map,calls,set,sync,rejectNext:()=>{rejectNext=true;}};
+</script>
+</body></html>

@@ -59,3 +59,49 @@ jobs:
         run: >-
           python -m pytest -p pytest_asyncio.plugin -p pytest_socket -q
           tests/test_api.py tests/test_session.py tests/test_entities.py tests/test_models.py
+          tests/test_frontend.py tests/test_panel_attributes.py
+
+  frontend:
+    name: Panel / JavaScript and isolated Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PANEL_SCREENSHOT_DIR: ${{ runner.temp }}/brewtools-panel-screenshots
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Test entity resolution and command validation
+        run: node --test tests/frontend/test-card-utils.mjs
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install browser test driver
+        run: python -m pip install playwright==1.62.0
+      - name: Select the runner's installed Google Chrome
+        run: |
+          python - <<'PY'
+          import os
+          import shutil
+          chrome = shutil.which("google-chrome")
+          if not chrome:
+              raise SystemExit("Google Chrome is required for the isolated browser checks")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as output:
+              output.write(f"PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH={chrome}\n")
+          PY
+      - name: Test the actual panel in an isolated browser
+        run: python tests/frontend/browser_checks.py
+      - name: Upload desktop and mobile previews
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: brewtools-panel-screenshots
+          path: ${{ runner.temp }}/brewtools-panel-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 14

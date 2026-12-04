@@ -4,7 +4,7 @@
 [![Tests](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml/badge.svg)](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml)
 [![Licence MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Version 0.1.0 — intégration communautaire expérimentale pour le Brewtools B150 Pro.**
+**Version 0.2.0 — intégration communautaire expérimentale pour le Brewtools B150 Pro.**
 
 Projet open source de [Brewers Social Club](https://github.com/brewers-social-club), sous [licence MIT](LICENSE).
 
@@ -75,6 +75,20 @@ Dans **Paramètres → Appareils et services → Ajouter une intégration**, rec
 Le B150 doit déjà être associé à ce compte. Une entrée d’intégration correspond à un appareil ; répétez l’ajout pour un autre système compatible. Le projet refuse d’ajouter deux fois le même appareil.
 
 Les autres appareils Brewtools, notamment les systèmes FCS, ne sont pas déclarés compatibles par cette version.
+
+## Tableau de bord de pilotage
+
+La version **0.2.0** inclut une carte de pilotage **entièrement en français**, inspirée du style de l’écran physique du B150 : fond sombre, grandes températures, commandes bleues, voyants verts et curseurs de chauffe et de pompe. Elle est consacrée au **fonctionnement manuel** de la cuve.
+
+Après la mise à jour, **redémarrez Home Assistant et actualisez le navigateur**. La carte est chargée automatiquement par l’intégration ; ajoutez-la depuis l’éditeur de votre tableau de bord ou avec cette configuration :
+
+```yaml
+type: custom:brewtools-panel-card
+```
+
+Lorsqu’un seul B150 est configuré, la carte retrouve ses entités automatiquement, même si leurs noms ont été personnalisés. Pour plusieurs appareils, sélectionnez celui à afficher dans l’éditeur de la carte.
+
+Le [guide du tableau de bord](docs/DASHBOARD.md) décrit les commandes, les options et l’installation. Une [vue complète prête à copier](dashboards/brewtools.yaml) affiche le panneau sur toute la largeur.
 
 ## Première utilisation
 
@@ -156,7 +170,7 @@ Avant chaque commande, l’intégration recharge l’état et le document signé
 
 Si la confirmation manque, Home Assistant signale un résultat incertain et actualise l’état. La commande a éventuellement été appliquée sans que sa confirmation ait été reçue ; vérifiez la cuve et les valeurs remontées avant de la relancer manuellement. Il n’y a pas de répétition automatique de cette commande.
 
-## Limites de la version 0.1.0
+## Limites de la version 0.2.0
 
 - **Celsius uniquement.** Une unité inconnue rend les températures et la consigne indisponibles ; aucune conversion de format Brewtools non vérifié n’est supposée.
 - **Commandes en fonctionnement manuel uniquement.** La lecture demeure possible dans les autres modes si les champs sont présents.
@@ -206,6 +220,7 @@ Le code est distribué sous [licence MIT](LICENSE), copyright 2026 Brewers Socia
 
 ## Documentation technique et sources
 
+- [Tableau de bord de pilotage : installation et utilisation](docs/DASHBOARD.md)
 - [Protocole observé et choix d’implémentation](docs/PROTOCOL.md)
 - [Bilan de validation](VALIDATION.md)
 - [Documentation officielle du contrôle Brewtools Pro](https://docs.brewtools.com/brewing/pro-series-brewing-system/control-system)

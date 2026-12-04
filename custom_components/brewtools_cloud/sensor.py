@@ -18,10 +18,19 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
+from .api import timer_remaining_seconds
 from .coordinator import BrewtoolsCoordinator
 from .entity import BrewtoolsEntity, finite_number, target_temperature
 
 PARALLEL_UPDATES = 0
+
+
+def _bounded_integer(value: object, maximum: int) -> int | None:
+    """Keep telemetry integers bounded without coercing booleans or strings."""
+    return (
+        value if not isinstance(value, bool) and isinstance(value, int) and 0 <= value <= maximum
+        else None
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -111,6 +120,26 @@ class BrewtoolsSensor(BrewtoolsEntity, SensorEntity):
     """Read one value; unsupported units and missing probes remain unknown."""
 
     entity_description: BrewtoolsSensorDescription
+
+    @property
+    def extra_state_attributes(self) -> dict[str, StateType] | None:
+        """Expose normalized panel readings without adding writable controls."""
+        state = self._state
+        if self.entity_description.key != "operating_state" or state is None:
+            return None
+        mode = state.get("heaterControlMode")
+        heater_mode = (
+            ("auto", "mash", "manual")[mode]
+            if not isinstance(mode, bool) and isinstance(mode, int) and mode in (0, 1, 2)
+            else None
+        )
+        source = state.get("activeTemperatureSource")
+        return {
+            "heater_control_mode": heater_mode,
+            "active_temperature_source": source if source in ("tank", "pump") else None,
+            "timer_remaining_seconds": timer_remaining_seconds(state.values),
+            "current_window": _bounded_integer(state.get("currentWindow"), 100),
+        }
 
     @property
     def available(self) -> bool:
