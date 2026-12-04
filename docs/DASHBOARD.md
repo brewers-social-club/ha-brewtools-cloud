@@ -83,6 +83,10 @@ Le contrôle distant doit être autorisé sur le B150 et la cuve doit afficher s
 
 ## Choisir Tank ou Pump pour la consigne
 
+![Choix de la sonde de régulation Cuve ou Pompe](images/brewtools-panel-regulation-dialog.png)
+
+*Menu de la version 0.2.2, avec des données simulées.*
+
 1. Cliquez sur **CUVE** ou **POMPE**, au-dessus de la grande température.
 2. Dans **Sonde de régulation**, choisissez **Cuve (Tank)** ou **Pompe (Pump)**.
 3. Attendez la confirmation du B150 : le panneau affiche ensuite la sonde réellement remontée par le Cloud.
@@ -92,6 +96,8 @@ Le choix est transmis au B150. En régulation **Auto** ou **Empâtage**, son ré
 La nouvelle entité Home Assistant **Sonde de régulation** permet également ce choix depuis la page de l’appareil. Ses options sont `tank` et `pump`. Choisir la sonde déjà active ne renvoie aucune commande. Une source inconnue ou des données contradictoires rendent ce contrôle indisponible.
 
 Avec `primary_sensor: auto`, la grande température suit la sonde de régulation. Les valeurs `primary_sensor: tank` et `primary_sensor: pump` fixent seulement la température affichée ; si elle diffère de la sonde de régulation, le panneau l’indique explicitement. La carte n’envoie aucune sélection automatiquement au chargement, au redémarrage ou lors de l’enregistrement de cette préférence.
+
+Exemples avec données simulées : [régulation sur Pompe](images/brewtools-panel-regulation-pump.png) et [température de cuve affichée avec régulation sur Pompe](images/brewtools-panel-regulation-display-override.png).
 
 Le fonctionnement du régulateur est décrit dans le [manuel Brewtools, section Heater control](https://docs.brewtools.com/brewing/pro-series-brewing-system/control-system#heater-control).
 
