@@ -2,7 +2,8 @@
   "domain": "brewtools_cloud",
   "name": "Brewtools Cloud",
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "http"
   ],
   "codeowners": [
     "@brewers-social-club"

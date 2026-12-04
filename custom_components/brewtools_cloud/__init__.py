@@ -5,13 +5,16 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .api import BrewtoolsClient
-from .const import CONF_DEVICE_ID, CONF_DEVICE_NAME, CONF_DEVICE_URL, PLATFORMS
+from .const import CONF_DEVICE_ID, CONF_DEVICE_NAME, CONF_DEVICE_URL, DOMAIN, PLATFORMS
 from .coordinator import BrewtoolsCoordinator
 from .frontend import async_setup_frontend
 from .models import DeviceInfo
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 type BrewtoolsConfigEntry = ConfigEntry[BrewtoolsCoordinator]
 
