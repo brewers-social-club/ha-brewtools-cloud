@@ -6,10 +6,10 @@
 import {
   resolveEntities, stateNumber, boolState, isAvailable, temperatureUnit,
   convertTemperature, numberConstraints, buildServiceCall, timerRemaining,
-} from "./brewtools-card-utils.js?v=0.2.0";
-import { STYLES } from "./brewtools-panel-styles.js?v=0.2.0";
+} from "./brewtools-card-utils.js?v=0.2.1";
+import { STYLES } from "./brewtools-panel-styles.js?v=0.2.1";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 const FONT_URL = new URL("./assets/teko-latin-600.woff", import.meta.url).href;
 if (typeof FontFace !== "undefined" && !Array.from(document.fonts).some(f => f.family === "Brewtools Panel")) {
   const face = new FontFace("Brewtools Panel", "url(" + JSON.stringify(FONT_URL) + ")", {weight: "600", display: "swap"});

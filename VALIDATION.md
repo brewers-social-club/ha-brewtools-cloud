@@ -1,4 +1,18 @@
-# Validation de Brewtools Cloud 0.2.0
+# Validation de Brewtools Cloud 0.2.1
+
+Date : **4 décembre 2026**.
+
+La version 0.2.1 corrige le chargement du panneau en l’enregistrant comme ressource Lovelace `module`. La version 0.2.0 utilisait `add_extra_js_url` ; ses tests vérifiaient l’appel de cette fonction et le fonctionnement isolé de la carte, sans vérifier son enregistrement parmi les ressources du tableau de bord. Un utilisateur a signalé l’erreur « Custom element doesn’t exist: brewtools-panel-card » après cette publication.
+
+Les vérifications du correctif portent sur la création et la mise à jour de la ressource, la conservation des ressources tierces, le mode YAML sans écriture, les fichiers servis par Home Assistant et l’absence de double enregistrement JavaScript. Les rapports des workflows [Tests](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml) et [Validate](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/validate.yml) indiquent le résultat pour chaque commit publié.
+
+Les **13 tests de chargement serveur** passent localement avec Home Assistant 2026.12.0. Ils utilisent sa collection réelle de ressources, ses événements de disponibilité et son serveur HTTP. Le test de migration recharge depuis le stockage une ressource ajoutée manuellement avec `?v=0.2.0-lovelace`, puis vérifie sa mise à jour. Le test HTTP vérifie le module, ses deux dépendances JavaScript et la police, ainsi que l’absence d’exposition du manifeste de l’intégration.
+
+La validation automatique du chargement serveur et celle de la carte isolée ne constituent pas une observation du tableau de bord de l’utilisateur. Le retour après mise à jour sur son instance reste nécessaire pour confirmer que son erreur est résolue. Aucun essai de commande physique n’est effectué par ces tests.
+
+---
+
+# Validation historique de Brewtools Cloud 0.2.0
 
 Date : **4 décembre 2026**.
 

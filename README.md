@@ -4,7 +4,7 @@
 [![Tests](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml/badge.svg)](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml)
 [![Licence MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Version 0.2.0 — intégration communautaire expérimentale pour le Brewtools B150 Pro.**
+**Version 0.2.1 — intégration communautaire expérimentale pour le Brewtools B150 Pro.**
 
 Projet open source de [Brewers Social Club](https://github.com/brewers-social-club), sous [licence MIT](LICENSE).
 
@@ -84,7 +84,9 @@ La version **0.2.0** inclut une carte de pilotage **entièrement en français**,
 
 *Capture du rendu réel de la carte, avec des données simulées.*
 
-Après la mise à jour, **redémarrez Home Assistant et actualisez le navigateur**. La carte est chargée automatiquement par l’intégration ; ajoutez-la depuis l’éditeur de votre tableau de bord ou avec cette configuration :
+La version **0.2.1** corrige l’enregistrement de la carte pour éviter l’erreur « Custom element doesn’t exist: brewtools-panel-card ». Après la mise à jour, **redémarrez Home Assistant et actualisez complètement le navigateur**. Une fois l’intégration configurée, elle ajoute la carte aux ressources Lovelace gérées dans l’interface. Si vos ressources sont gérées en YAML, suivez le [réglage manuel de la ressource](docs/DASHBOARD.md#ressources-gérées-en-yaml).
+
+Ajoutez la carte depuis l’éditeur de votre tableau de bord ou avec cette configuration :
 
 ```yaml
 type: custom:brewtools-panel-card
@@ -174,7 +176,7 @@ Avant chaque commande, l’intégration recharge l’état et le document signé
 
 Si la confirmation manque, Home Assistant signale un résultat incertain et actualise l’état. La commande a éventuellement été appliquée sans que sa confirmation ait été reçue ; vérifiez la cuve et les valeurs remontées avant de la relancer manuellement. Il n’y a pas de répétition automatique de cette commande.
 
-## Limites de la version 0.2.0
+## Limites de la version 0.2.1
 
 - **Celsius uniquement.** Une unité inconnue rend les températures et la consigne indisponibles ; aucune conversion de format Brewtools non vérifié n’est supposée.
 - **Commandes en fonctionnement manuel uniquement.** La lecture demeure possible dans les autres modes si les champs sont présents.

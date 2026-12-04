@@ -12,15 +12,29 @@ Pour essayer l’interface, téléchargez la [démo autonome](preview/brewtools-
 
 ## Installation rapide
 
-1. Installez ou mettez à jour l’intégration **Brewtools Cloud** vers la version **0.2.0** ou suivante.
+1. Installez ou mettez à jour l’intégration **Brewtools Cloud** vers la version **0.2.1** ou suivante, qui corrige le chargement de la carte.
 2. **Redémarrez Home Assistant**, puis actualisez la page de votre navigateur.
 3. Configurez votre compte et votre B150 dans **Paramètres → Appareils et services → Brewtools Cloud**, si ce n’est pas déjà fait.
 4. Ouvrez votre tableau de bord en modification, choisissez **Ajouter une carte**, puis cherchez **Brewtools**.
 5. Si un seul B150 est configuré, conservez la détection automatique. Pour plusieurs appareils, choisissez celui à afficher dans l’éditeur de la carte, puis enregistrez.
 
-La carte et sa police sont livrées avec l’intégration et chargées automatiquement au démarrage de celle-ci. L’installation ne demande aucune autre carte personnalisée ni ajout manuel de ressource.
+La carte et sa police sont livrées avec l’intégration. Une fois le compte et le B150 configurés, l’intégration enregistre automatiquement la carte parmi les ressources Lovelace gérées dans l’interface. L’installation ne demande aucune autre carte personnalisée. Si les ressources sont gérées en YAML, utilisez la configuration ci-dessous.
 
 Pour une [installation manuelle](../README.md#installation-manuelle), copiez l’intégralité de `custom_components/brewtools_cloud`, en conservant **tout le dossier `frontend` et ses sous-dossiers**. Ils contiennent les fichiers de la carte et sa police.
+
+### Ressources gérées en YAML
+
+Si votre configuration utilise déjà `lovelace: resource_mode: yaml`, ajoutez cette entrée à sa liste `resources` existante dans `configuration.yaml` :
+
+```yaml
+lovelace:
+  resource_mode: yaml
+  resources:
+    - url: /brewtools_cloud/brewtools-panel-card.js?v=0.2.1
+      type: module
+```
+
+Conservez vos autres ressources et votre bloc `lovelace` existant. Rechargez les ressources Lovelace ou redémarrez Home Assistant, puis actualisez le navigateur. Cette entrée se place dans `configuration.yaml`, pas dans le YAML de la carte ni de la vue. L’intégration ne modifie pas les fichiers YAML de l’utilisateur.
 
 ### Configuration minimale en YAML
 
@@ -112,10 +126,27 @@ Si la confirmation manque, Home Assistant signale un résultat incertain et actu
 
 ## Dépannage
 
+### « Custom element doesn’t exist: brewtools-panel-card »
+
+1. Vérifiez que **Brewtools Cloud 0.2.1** est installé et qu’une entrée est configurée dans **Paramètres → Appareils et services**. Le téléchargement depuis HACS seul n’active pas l’intégration.
+2. Redémarrez Home Assistant, puis rechargez complètement la page (**Ctrl + F5** sur un ordinateur Windows).
+3. Dans **Paramètres → Tableaux de bord → ⋮ → Ressources**, vérifiez la présence de cette ressource. Si elle manque, ajoutez-la ; si une ancienne version est présente, modifiez son URL :
+
+   - URL : `/brewtools_cloud/brewtools-panel-card.js?v=0.2.1`
+   - Type : **Module JavaScript**
+
+4. Actualisez le tableau de bord. Son YAML reste `type: custom:brewtools-panel-card`.
+
+Si l’URL du fichier, ouverte sur votre adresse Home Assistant, renvoie **404**, vérifiez le chargement de l’intégration et la présence du dossier `frontend` complet. Si les ressources sont gérées en YAML, utilisez la section correspondante ci-dessus.
+
+L’enregistrement des ressources et le type `module` suivent la [documentation Home Assistant](https://contributors.home-assistant.io/frontend/custom-ui/resources/).
+
+### Autres symptômes
+
 | Symptôme | Action |
 | --- | --- |
 | La carte Brewtools n’apparaît pas dans la liste | Vérifier la version de l’intégration, redémarrer Home Assistant, puis actualiser le navigateur. |
-| Message « Custom element doesn’t exist: brewtools-panel-card » | Vérifier que l’intégration Brewtools Cloud est chargée. Après une mise à jour, actualiser complètement la page ou rouvrir l’application Home Assistant. |
+| Message « Custom element doesn’t exist: brewtools-panel-card » | Appliquer les étapes de diagnostic ci-dessus, notamment la ressource JavaScript et la version 0.2.1. |
 | Plusieurs appareils sont disponibles | Choisir le B150 dans l’éditeur de la carte afin de renseigner son `device_id`. |
 | Des valeurs manquent | Vérifier les entités de l’appareil, la présence des sondes et la dernière réception de données. |
 | Les commandes sont indisponibles | Vérifier l’option de commande de l’intégration, l’autorisation distante du B150, son écran manuel et la fraîcheur des données. |

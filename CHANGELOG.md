@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 — 2026-12-04
+
+### Chargement de la carte dans Home Assistant
+
+- Enregistrement comme **ressource Lovelace de type module**, au lieu d’un script global `extra_module_url`. Cela permet au tableau de bord de charger explicitement la carte avant de l’utiliser.
+- Ajout ou mise à jour automatique de la ressource Brewtools lorsque les ressources sont gérées dans l’interface, sans remplacer les autres ressources ni les tableaux de bord.
+- Ressources gérées en YAML : configuration manuelle documentée et message explicite ; aucun fichier utilisateur n’est modifié.
+- URL et imports versionnés en `0.2.1` pour renouveler les fichiers JavaScript en cache.
+- Guide de dépannage de l’erreur « Custom element doesn’t exist: brewtools-panel-card ».
+
 ## 0.2.0 — 2026-12-04
 
 ### Panneau de pilotage manuel

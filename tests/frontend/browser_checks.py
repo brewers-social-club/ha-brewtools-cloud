@@ -156,13 +156,22 @@ class PanelBrowserChecks(unittest.TestCase):
         return self.page.evaluate("panelTest.calls")
 
     def test_initialization_and_setters_never_issue_commands(self):
-        self.page.evaluate("""() => {
+        duplicate = self.page.evaluate("""async () => {
+          const initialCard = customElements.get('brewtools-panel-card');
+          const initialEditor = customElements.get('brewtools-panel-card-editor');
+          await import('/custom_components/brewtools_cloud/frontend/brewtools-panel-card.js?v=0.2.1');
           panelTest.card.hass = panelTest.hass;
           panelTest.card.setConfig({type:'custom:brewtools-panel-card', name:'B150 test'});
           panelTest.card.preview = true;
           panelTest.card.preview = false;
           panelTest.card.hass = panelTest.hass;
+          return {
+            sameCard: customElements.get('brewtools-panel-card') === initialCard,
+            sameEditor: customElements.get('brewtools-panel-card-editor') === initialEditor,
+            pickerEntries: window.customCards.filter(card => card.type === 'brewtools-panel-card').length,
+          };
         }""")
+        self.assertEqual(duplicate, {"sameCard": True, "sameEditor": True, "pickerEntries": 1})
         self.assertEqual(self.calls(), [])
         self.assertEqual(self.control("main-value").inner_text(), "65,1")
 
