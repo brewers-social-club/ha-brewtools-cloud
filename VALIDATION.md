@@ -24,7 +24,7 @@ Les vérifications du correctif portent sur la création et la mise à jour de l
 
 Les **13 tests de chargement serveur** passent localement avec Home Assistant 2026.12.0. Ils utilisent sa collection réelle de ressources, ses événements de disponibilité et son serveur HTTP. Le test de migration recharge depuis le stockage une ressource ajoutée manuellement avec `?v=0.2.0-lovelace`, puis vérifie sa mise à jour. Le test HTTP vérifie le module, ses deux dépendances JavaScript et la police, ainsi que l’absence d’exposition du manifeste de l’intégration.
 
-La validation automatique du chargement serveur et celle de la carte isolée ne constituent pas une observation du tableau de bord de l’utilisateur. Le retour après mise à jour sur son instance reste nécessaire pour confirmer que son erreur est résolue. Aucun essai de commande physique n’est effectué par ces tests.
+La validation automatique du chargement serveur et celle de la carte isolée ne constituent pas une observation du tableau de bord de l’utilisateur. Un retour après mise à jour sur son instance était nécessaire pour confirmer la résolution ; l’utilisateur a depuis confirmé que le panneau fonctionne. Aucun essai de commande physique n’est effectué par ces tests.
 
 ---
 

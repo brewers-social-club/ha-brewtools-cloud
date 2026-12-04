@@ -16,7 +16,7 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
 .reading{position:absolute;left:17.6%;top:3%;width:43.1%;height:34%;text-align:left}
 .caption{margin:0;font:600 4.2cqw/1 var(--bt-font);text-transform:uppercase;white-space:nowrap;letter-spacing:-.07cqw}
 .source{color:var(--bt-blue)}
-.source-button{white-space:nowrap;vertical-align:baseline}
+.source-button{position:relative;z-index:1;white-space:nowrap;vertical-align:baseline}
 .source-button:after{content:"";display:inline-block;width:.27em;height:.27em;border-right:.065em solid currentColor;border-bottom:.065em solid currentColor;transform:rotate(45deg);margin-left:.22em;vertical-align:.23em}
 .source-button:disabled{color:#6e8793}
 .regulation-note{position:absolute;right:0;bottom:-.2cqw;font:600 2.4cqw/1 var(--bt-font);color:#bfced7;white-space:nowrap;pointer-events:none}

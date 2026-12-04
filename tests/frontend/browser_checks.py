@@ -351,6 +351,9 @@ class PanelBrowserChecks(unittest.TestCase):
         self.assertEqual(pump.get_attribute("aria-pressed"), "true")
         pump.click()
         self.assertEqual(len(self.calls()), 1)
+        self.page.locator('brewtools-panel-card .temperature-button').click()
+        self.assertEqual(self.control("dialog-title").text_content(), "TEMPÉRATURES & ÉTAT")
+        self.assertEqual(len(self.calls()), 1)
 
     def test_unknown_regulation_source_or_nonmanual_device_window_blocks_selection(self):
         self.control("source-button").click()
