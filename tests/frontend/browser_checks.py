@@ -99,6 +99,11 @@ FIXTURE = r"""() => {
         attributes: attributes ? {...states[map[role]].attributes, ...attributes} : states[map[role]].attributes};
       card.hass = hass;
     },
+    advanceTelemetry: () => {
+      const id = map.last_seen;
+      states[id] = {...states[id], state: new Date(Math.max(Date.now(), Date.parse(states[id].state) + 1)).toISOString()};
+      card.hass = hass;
+    },
     resolve: () => pending.shift().resolve(),
     reject: (message) => pending.shift().reject(new Error(message)),
   };
@@ -138,6 +143,7 @@ class PanelBrowserChecks(unittest.TestCase):
 
         self.context.route("**/*", network)
         self.page = self.context.new_page()
+        self.page.clock.install()
         self.page_errors = []
         self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
         self.page.goto(self.base_url + "/__panel_test__.html")
@@ -170,7 +176,7 @@ class PanelBrowserChecks(unittest.TestCase):
         duplicate = self.page.evaluate("""async () => {
           const initialCard = customElements.get('brewtools-panel-card');
           const initialEditor = customElements.get('brewtools-panel-card-editor');
-          await import('/custom_components/brewtools_cloud/frontend/brewtools-panel-card.js?v=0.2.2');
+          await import('/custom_components/brewtools_cloud/frontend/brewtools-panel-card.js?v=0.2.3');
           panelTest.card.hass = panelTest.hass;
           panelTest.card.setConfig({type:'custom:brewtools-panel-card', name:'B150 test'});
           panelTest.card.preview = true;
@@ -200,13 +206,49 @@ class PanelBrowserChecks(unittest.TestCase):
         self.assertEqual(self.calls(), [{"domain": "switch", "service": "turn_on", "data": {"entity_id": "switch.renamed_heater"}}])
         self.assertTrue(self.control("heater-toggle").is_disabled())
         self.assertNotIn("on", self.control("heater-toggle").get_attribute("class").split())
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.assertEqual(self.control("instrument").get_attribute("aria-busy"), "true")
+        self.assertTrue(self.control("instrument").evaluate("el => el.inert"))
+        self.assertEqual(self.control("loading-overlay").get_attribute("role"), "status")
+        self.screenshot("loading-desktop")
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.page.locator("brewtools-panel-card").evaluate("el => el.style.width = '360px'")
+        self.screenshot("loading-mobile")
+        self.page.set_viewport_size({"width": 1200, "height": 900})
+        self.page.locator("brewtools-panel-card").evaluate("el => el.style.width = '1000px'")
+        cycle = self.control("cycle-button").bounding_box()
+        self.page.mouse.click(cycle["x"] + cycle["width"] / 2, cycle["y"] + cycle["height"] / 2)
+        self.assertEqual(self.control("aux-caption").inner_text(), "MINUTERIE")
+        for key in ("Escape", "Enter", "Space"):
+            self.page.keyboard.press(key)
+        self.assertTrue(self.control("overlay").is_hidden())
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.card._action('cycle'); panelTest.card._openReadings()")
+        self.assertEqual(self.control("aux-caption").inner_text(), "MINUTERIE")
+        self.assertTrue(self.control("overlay").is_hidden())
         self.page.evaluate("() => { void panelTest.card._send('heater', true); }")
         self.assertEqual(len(self.calls()), 1)
+        self.page.evaluate("""() => {
+          const button = document.createElement('button');
+          button.id = 'outside-panel'; button.textContent = 'Hors du panneau';
+          document.body.append(button);
+          panelTest.card.shadowRoot.getElementById('loading-overlay').focus();
+        }""")
+        self.page.keyboard.press("Tab")
+        self.assertTrue(self.page.locator("#outside-panel").evaluate("el => document.activeElement === el"))
         self.page.evaluate("panelTest.resolve()")
-        self.page.wait_for_function("panelTest.card._pending === null")
+        self.page.wait_for_function("panelTest.card._pending?.serviceSucceeded === true")
+        self.assertTrue(self.control("loading-overlay").is_visible())
         self.assertNotIn("on", self.control("heater-toggle").get_attribute("class").split())
-        self.page.evaluate("panelTest.set('heater_active', 'on'); panelTest.set('heater', 'on')")
+        self.page.evaluate("panelTest.set('heater', 'on'); panelTest.advanceTelemetry()")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.set('heater_active', 'on')")
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertEqual(self.control("instrument").get_attribute("aria-busy"), "false")
+        self.assertFalse(self.control("instrument").evaluate("el => el.inert"))
         self.assertIn("on", self.control("heater-toggle").get_attribute("class").split())
+        self.assertTrue(self.page.locator("#outside-panel").evaluate("el => document.activeElement === el"))
 
     def test_slider_input_is_only_a_draft_until_change(self):
         self.control("pump-slider").evaluate("el => { el.value = '85'; el.dispatchEvent(new Event('input',{bubbles:true})); }")
@@ -232,6 +274,10 @@ class PanelBrowserChecks(unittest.TestCase):
         self.assertTrue(self.control("source-button").is_disabled())
         self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor', 'pump'); }")
         self.assertEqual(self.calls(), [])
+        self.page.evaluate("panelTest.set('remote_control_enabled', 'off')")
+        self.assertIn("à réactiver sur le B150", self.control("status-text").inner_text())
+        self.page.evaluate("panelTest.set('remote_control_enabled', 'unknown')")
+        self.assertEqual(self.control("status-text").inner_text(), "Autorisation de commande distante indisponible")
 
     def test_disconnected_home_assistant_blocks_submission(self):
         self.page.evaluate("panelTest.hass.connected = false; panelTest.sync()")
@@ -256,12 +302,16 @@ class PanelBrowserChecks(unittest.TestCase):
 
     def test_command_error_is_visible_without_replaying_or_predicting_output(self):
         self.control("heater-toggle").click()
+        self.assertNotIn("on", self.control("heater-toggle").get_attribute("class").split())
+        self.page.evaluate("panelTest.set('heater_active', 'on'); panelTest.advanceTelemetry()")
+        self.assertTrue(self.control("loading-overlay").is_visible())
         self.page.evaluate("panelTest.reject('Confirmation absente — vérifier la cuve')")
         self.page.wait_for_function("panelTest.card._pending === null")
         self.assertEqual(len(self.calls()), 1)
         self.assertIn("Confirmation absente", self.control("error-text").inner_text())
         self.assertTrue(self.control("error-bar").is_visible())
-        self.assertNotIn("on", self.control("heater-toggle").get_attribute("class").split())
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertIn("on", self.control("heater-toggle").get_attribute("class").split())
 
     def test_keypad_preserves_typed_input_before_a_touch_key(self):
         self.control("pump-percentage").click()
@@ -295,6 +345,25 @@ class PanelBrowserChecks(unittest.TestCase):
         self.page.locator('brewtools-panel-card [data-key="OK"]').click()
         self.assertEqual(self.calls(), [{"domain": "number", "service": "set_value", "data": {"entity_id": "number.renamed_target_temperature", "value": 154.58}}])
         self.assertEqual(self.control("target-value").inner_text(), "68")
+        self.page.evaluate("panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._pending?.serviceSucceeded === true")
+        self.page.evaluate("panelTest.set('target_temperature','154.6')")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.set('target_temperature_reading','154.6',{unit_of_measurement:'°F'}); panelTest.advanceTelemetry()")
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertEqual(self.control("target-value").inner_text(), "68,1")
+        self.assertFalse(self.control("target-button").is_disabled())
+        self.control("target-button").click()
+        self.control("keypad-input").fill("68,4")
+        self.page.locator('brewtools-panel-card [data-key="OK"]').click()
+        self.assertAlmostEqual(self.calls()[-1]["data"]["value"], 155.12)
+        self.page.evaluate("panelTest.set('target_temperature_reading','155.03',{unit_of_measurement:'°F'}); panelTest.advanceTelemetry(); panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._pending?.serviceSucceeded === true")
+        self.assertEqual(self.control("target-value").inner_text(), "68,3")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.set('target_temperature_reading','155.12',{unit_of_measurement:'°F'}); panelTest.advanceTelemetry()")
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertEqual(self.control("target-value").inner_text(), "68,4")
 
     def test_display_preferences_and_auxiliary_cycle_do_not_change_regulation(self):
         self.page.evaluate("panelTest.set('active_temperature_sensor','pump'); panelTest.set('operating_state','Manual control',{active_temperature_source:'pump'})")
@@ -321,9 +390,11 @@ class PanelBrowserChecks(unittest.TestCase):
         self.assertIn("Pompe (Pump)", pump.inner_text())
         self.assertEqual(tank.get_attribute("aria-pressed"), "true")
         self.assertEqual(self.calls(), [])
+        self.assertTrue(self.control("loading-overlay").is_hidden())
         self.screenshot("regulation-dialog")
         tank.click()
         self.assertTrue(self.control("overlay").is_hidden())
+        self.assertTrue(self.control("loading-overlay").is_hidden())
         self.assertEqual(self.calls(), [])
         self.control("source-button").click()
         pump.click()
@@ -333,10 +404,10 @@ class PanelBrowserChecks(unittest.TestCase):
         self.assertTrue(self.control("source-button").is_disabled())
         self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor','pump'); }")
         self.assertEqual(len(self.calls()), 1)
+        self.page.evaluate("panelTest.set('active_temperature_sensor','pump'); panelTest.set('operating_state','Manual control',{active_temperature_source:'pump'}); panelTest.advanceTelemetry()")
+        self.assertTrue(self.control("loading-overlay").is_visible())
         self.page.evaluate("panelTest.resolve()")
         self.page.wait_for_function("panelTest.card._pending === null")
-        self.assertTrue(self.control("regulation-note").is_hidden())
-        self.page.evaluate("panelTest.set('active_temperature_sensor','pump'); panelTest.set('operating_state','Manual control',{active_temperature_source:'pump'})")
         self.assertEqual(self.page.evaluate("panelTest.card._config.primary_sensor"), "tank")
         self.assertEqual(self.control("source-name").inner_text(), "CUVE")
         self.assertEqual(self.control("main-value").inner_text(), "65,1")
@@ -351,8 +422,10 @@ class PanelBrowserChecks(unittest.TestCase):
         self.assertEqual(pump.get_attribute("aria-pressed"), "true")
         pump.click()
         self.assertEqual(len(self.calls()), 1)
+        self.assertTrue(self.control("loading-overlay").is_hidden())
         self.page.locator('brewtools-panel-card .temperature-button').click()
         self.assertEqual(self.control("dialog-title").text_content(), "TEMPÉRATURES & ÉTAT")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
         self.assertEqual(len(self.calls()), 1)
 
     def test_unknown_regulation_source_or_nonmanual_device_window_blocks_selection(self):
@@ -367,6 +440,122 @@ class PanelBrowserChecks(unittest.TestCase):
         self.assertTrue(self.control("source-button").is_disabled())
         self.page.evaluate("() => { void panelTest.card._send('active_temperature_sensor','pump'); }")
         self.assertEqual(self.calls(), [])
+
+    def test_matching_value_needs_fresh_telemetry_and_unrelated_updates_do_not_finish(self):
+        self.page.evaluate("() => { void panelTest.card._send('pump_percentage',85); }")
+        self.page.evaluate("panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._pending?.serviceSucceeded === true")
+        self.page.evaluate("panelTest.set('pump_percentage_reading','85')")
+        self.assertEqual(self.control("pump-percentage").inner_text(), "85 %")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.set('pump_percentage_reading','65'); panelTest.set('tank_temperature','70'); panelTest.advanceTelemetry()")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.set('pump_percentage_reading','85')")
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_same_value_service_noop_finishes_without_a_state_changed_event(self):
+        self.page.evaluate("() => { void panelTest.card._send('pump_percentage',65); }")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertEqual(self.control("pump-percentage").inner_text(), "65 %")
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_missing_last_seen_requires_the_relevant_readback_to_change(self):
+        self.page.evaluate("delete panelTest.states[panelTest.map.last_seen]; panelTest.sync()")
+        self.page.evaluate("() => { void panelTest.card._send('pump_percentage',85); }")
+        self.page.evaluate("panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._pending?.serviceSucceeded === true")
+        self.page.evaluate("panelTest.set('firmware','V2.2.2'); panelTest.set('pump_percentage','85')")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.set('pump_percentage_reading','85')")
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_another_device_cannot_confirm_the_original_command(self):
+        self.page.evaluate("() => { void panelTest.card._send('pump_percentage',85); }")
+        self.page.evaluate("panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._pending?.serviceSucceeded === true")
+        self.page.evaluate("""() => {
+          for (const [role,id] of Object.entries(panelTest.map)) {
+            const entry = panelTest.hass.entities[id];
+            const other = id.replace('.renamed_', '.other_');
+            panelTest.hass.entities[other] = {...entry,entity_id:other,device_id:'other-device',unique_id:'99_'+entry.translation_key};
+            panelTest.states[other] = {...panelTest.states[id],entity_id:other};
+            if (role === 'pump_percentage_reading' || role === 'pump_percentage') panelTest.states[other].state = '85';
+            if (role === 'last_seen') panelTest.states[other].state = new Date(Date.now()+1).toISOString();
+          }
+          panelTest.card.setConfig({type:'custom:brewtools-panel-card',device_id:'other-device'});
+          panelTest.sync();
+        }""")
+        self.assertEqual(self.control("pump-percentage").inner_text(), "85 %")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.card.setConfig({type:'custom:brewtools-panel-card',device_id:'test-device'}); panelTest.set('pump_percentage_reading','85'); panelTest.advanceTelemetry()")
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_state_sync_timeout_restores_navigation_and_ignores_old_callbacks(self):
+        self.control("heater-toggle").click()
+        self.page.evaluate("window.expiredPending = panelTest.card._pending; panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._pending?.serviceSucceeded === true")
+        self.page.clock.fast_forward(15001)
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertIn("état actualisé", self.control("error-text").inner_text())
+        self.assertIn("Aucune commande n’a été renvoyée", self.control("error-text").inner_text())
+        self.control("cycle-button").click()
+        self.assertEqual(self.control("aux-caption").inner_text(), "TEMPÉRATURE RETOUR")
+        self.page.evaluate("() => { void panelTest.card._send('pump_percentage',85); }")
+        self.page.evaluate("panelTest.card._finishPending(window.expiredPending, 'Ancienne erreur'); panelTest.set('heater_active','on'); panelTest.advanceTelemetry()")
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.assertEqual(self.page.evaluate("panelTest.card._pending.role"), "pump_percentage")
+        self.assertEqual(self.page.evaluate("panelTest.card._error"), "")
+        self.assertEqual(len(self.calls()), 2)
+
+    def test_service_timeout_keeps_write_lock_until_late_settlement(self):
+        self.control("heater-toggle").click()
+        self.page.clock.fast_forward(120001)
+        self.page.wait_for_function("panelTest.card._pending === null")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertIn("n’a pas été confirmée à temps", self.control("error-text").inner_text())
+        self.assertTrue(self.control("heater-toggle").is_disabled())
+        self.control("cycle-button").click()
+        self.assertEqual(self.control("aux-caption").inner_text(), "TEMPÉRATURE RETOUR")
+        self.page.evaluate("() => { void panelTest.card._send('pump',false); }")
+        self.assertEqual(len(self.calls()), 1)
+        self.page.evaluate("panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._inFlight === null")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertIn("n’a pas été confirmée à temps", self.control("error-text").inner_text())
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_disconnect_and_unmount_clean_pending_without_replaying(self):
+        self.control("heater-toggle").click()
+        self.page.evaluate("panelTest.hass.connected = false; panelTest.sync()")
+        self.assertIsNone(self.page.evaluate("panelTest.card._pending"))
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertIn("Connexion à Home Assistant interrompue", self.control("error-text").inner_text())
+        self.page.evaluate("panelTest.hass.connected = true; panelTest.sync()")
+        self.assertTrue(self.control("pump-toggle").is_disabled())
+        self.page.evaluate("panelTest.resolve()")
+        self.page.wait_for_function("panelTest.card._inFlight === null")
+        self.control("pump-toggle").click()
+        self.assertTrue(self.control("loading-overlay").is_visible())
+        self.page.evaluate("panelTest.card.remove()")
+        self.assertIsNone(self.page.evaluate("panelTest.card._pending"))
+        self.page.evaluate("document.body.append(panelTest.card)")
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertTrue(self.control("pump-toggle").is_disabled())
+        self.page.evaluate("panelTest.reject('Réponse tardive')")
+        self.page.wait_for_function("panelTest.card._inFlight === null")
+        self.assertIn("suivi de la commande a été interrompu", self.control("error-text").inner_text())
+        self.page.clock.fast_forward(120001)
+        self.assertTrue(self.control("loading-overlay").is_hidden())
+        self.assertEqual(len(self.calls()), 2)
 
     def test_responsive_views_and_optional_screenshots(self):
         """Produce review artifacts from the actual card, when requested."""

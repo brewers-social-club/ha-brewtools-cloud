@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.3 — 2026-12-04
+
+### Chargement pendant les commandes
+
+- Indicateur de chargement centré et voile bloquant sur tout le panneau pendant une commande : les clics, le clavier et les envois multiples sont bloqués.
+- Attente du succès du service Home Assistant et du retour correspondant réellement affiché, quel que soit l’ordre d’arrivée de ces événements.
+- Mise à jour automatique du panneau, sans rechargement complet de la page ; aucune valeur affichée comme confirmée à l’avance.
+- Attente bornée et erreur explicite sans renvoi de commande. Un appel de service encore en cours continue de bloquer les nouveaux envois après le délai d’interface.
+- Message plus explicite lorsque la commande distante doit être réactivée sur le B150.
+- Automatisation optionnelle de notification persistante Home Assistant lorsque le capteur d’autorisation est désactivé ; la notification disparaît lorsqu’il est à nouveau activé.
+- Guide de gestion de l’autorisation distante. Aucun compte à rebours inventé ni renouvellement distant non vérifié.
+- Les 23 entités et les commandes Cloud de la version 0.2.2 sont conservées.
+
 ## 0.2.2 — 2026-12-04
 
 ### Sonde de régulation Cuve / Pompe

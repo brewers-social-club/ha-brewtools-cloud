@@ -6,10 +6,12 @@
 import {
   resolveEntities, stateNumber, boolState, isAvailable, temperatureUnit,
   convertTemperature, numberConstraints, buildServiceCall, timerRemaining,
-} from "./brewtools-card-utils.js?v=0.2.2";
-import { STYLES } from "./brewtools-panel-styles.js?v=0.2.2";
+} from "./brewtools-card-utils.js?v=0.2.3";
+import { STYLES } from "./brewtools-panel-styles.js?v=0.2.3";
 
-const VERSION = "0.2.2";
+const VERSION = "0.2.3";
+const COMMAND_TIMEOUT_MS = 120000;
+const STATE_SYNC_TIMEOUT_MS = 15000;
 const FONT_URL = new URL("./assets/teko-latin-600.woff", import.meta.url).href;
 if (typeof FontFace !== "undefined" && !Array.from(document.fonts).some(f => f.family === "Brewtools Panel")) {
   const face = new FontFace("Brewtools Panel", "url(" + JSON.stringify(FONT_URL) + ")", {weight: "600", display: "swap"});
@@ -29,7 +31,7 @@ const ICONS = {
 const LOGO = '<svg viewBox="0 0 108 84" aria-hidden="true"><path fill="currentColor" d="M36 0h36c22 0 33 11 33 25 0 9-5 16-12 20 9 4 15 11 15 20 0 13-11 19-30 19H0V33h27v18H18v15h58c8 0 12-3 12-8s-4-8-12-8H39V32h31c8 0 12-3 12-8 0-4-4-7-12-7H36z"/></svg>';
 
 const MARKUP = [
-  '<ha-card><div class="instrument">',
+  '<ha-card><div class="instrument" id="instrument" aria-busy="false">',
   '<div class="logo" title="Brewtools — panneau communautaire">' + LOGO + '</div>',
   '<section class="reading"><h2 class="caption">TEMPÉRATURE - <button class="source source-button" id="source-button" data-action="sensor" title="Choisir la sonde de régulation" disabled><span id="source-name">SONDE</span></button></h2>',
   '<button class="temperature-button" data-action="readings" title="Voir les températures"><span class="temperature"><span id="main-value">—</span><span class="unit">°C</span></span></button><span class="regulation-note" id="regulation-note" hidden></span></section>',
@@ -51,12 +53,20 @@ const MARKUP = [
   '<div class="setup-message" id="setup-message"><strong id="setup-title">BREWTOOLS B150 PRO</strong><span id="setup-detail">Connexion à Home Assistant…</span><select id="device-choice" aria-label="Choisir le B150" hidden></select></div>',
   '<div class="overlay" id="overlay" hidden><div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"></div></div>',
   '</div><div class="status-bar" id="status-bar"><div class="status-main"><span class="status-dot" id="status-dot"></span><span class="status-text" id="status-text">Connexion…</span></div><span class="status-right" id="status-right"></span></div>',
-  '<div class="error-bar" id="error-bar" role="alert" hidden><span id="error-text"></span><button data-action="dismiss-error" aria-label="Fermer le message">×</button></div></ha-card>',
+  '<div class="error-bar" id="error-bar" role="alert" hidden><span id="error-text"></span><button data-action="dismiss-error" aria-label="Fermer le message">×</button></div>',
+  '<div class="loading-overlay" id="loading-overlay" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="loading-title" aria-describedby="loading-detail" tabindex="-1" hidden><div class="loading-panel"><span class="loading-spinner" aria-hidden="true"></span><strong id="loading-title">Mise à jour du B150</strong><span id="loading-detail">Envoi de la commande…</span><small>Le panneau se réactive après réception de l’état confirmé.</small></div></div></ha-card>',
 ].join("");
 
 const labels = {auto: "AUTO", mash: "EMPÂTAGE", manual: "MANUEL"};
 const sensorLabels = {tank: "Cuve (Tank)", pump: "Pompe (Pump)"};
 const controlLabels = {heater: "Chauffe", pump: "Pompe", heater_percentage: "Puissance de chauffe", pump_percentage: "Vitesse de pompe", target_temperature: "Température cible", heater_mode: "Régulation", active_temperature_sensor: "Sonde de régulation"};
+const readbackRoles = {
+  heater: ["heater_active"], pump: ["pump_active"],
+  heater_percentage: ["heater_percentage_reading"], pump_percentage: ["pump_percentage_reading"],
+  target_temperature: ["target_temperature_reading", "target_temperature"],
+  heater_mode: ["heater_mode", "operating_state"],
+  active_temperature_sensor: ["active_temperature_sensor", "operating_state"],
+};
 const errors = {
   control_unavailable: "Commande indisponible. Vérifie le contrôle distant et le mode manuel du B150.",
   missing_control: "Cette commande n’a pas été trouvée pour le B150 sélectionné.",
@@ -75,6 +85,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     this._registry = null;
     this._registryRequested = false;
     this._pending = null;
+    this._inFlight = null;
     this._preview = false;
     this._error = "";
   }
@@ -108,6 +119,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
   disconnectedCallback() {
     clearInterval(this._clock);
     this._clock = null;
+    if (this._pending) this._finishPending(this._pending, "Le suivi de la commande a été interrompu. Vérifie l’état du B150 avant toute nouvelle action.");
   }
 
   static getConfigElement() { return document.createElement("brewtools-panel-card-editor"); }
@@ -124,12 +136,20 @@ export class BrewtoolsPanelCard extends HTMLElement {
     const container = document.createElement("div");
     container.innerHTML = MARKUP;
     this.shadowRoot.append(...container.childNodes);
+    for (const type of ["click", "input", "change", "pointerdown"]) {
+      this.shadowRoot.addEventListener(type, event => {
+        if (!this._pending) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }, {capture: true});
+    }
     this.shadowRoot.addEventListener("click", event => {
       const button = event.target.closest("button[data-action]");
       if (button && !button.disabled) this._action(button.dataset.action, button);
     });
     this.shadowRoot.addEventListener("keydown", event => this._keyDown(event));
     this._el("device-choice").addEventListener("change", event => {
+      if (this._pending) return;
       this._selectedDevice = event.target.value || null;
       this._refresh();
     });
@@ -200,14 +220,17 @@ export class BrewtoolsPanelCard extends HTMLElement {
     return this._regulationSource();
   }
   _can(role, requestedValue) {
-    if (!this._hass || !this._mapping || this._pending || this._preview || !this._fresh()) return false;
+    if (!this._hass || !this._mapping || this._pending || this._inFlight || this._preview || !this._fresh()) return false;
     const state = this._state(role);
     let value;
     if (requestedValue !== undefined) value = requestedValue;
     else if (role === "heater" || role === "pump") value = true;
     else if (role === "heater_mode") value = this._mode() || "auto";
     else if (role === "active_temperature_sensor") value = state?.state;
-    else if (role === "target_temperature") value = this._temperature(role) ?? 68;
+    else if (role === "target_temperature") {
+      const current = this._temperature(role);
+      value = current === null ? 68 : Number(current.toFixed(1));
+    }
     else value = stateNumber(state) ?? 0;
     try {
       buildServiceCall(role, value, this._hass.states, this._mapping);
@@ -218,6 +241,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
   _refresh() {
     if (!this._built || !this._config) return;
     this._el("status-bar").hidden = !this._config.show_status;
+    this._paintBusy();
     if (!this._hass) return;
     const resolved = resolveEntities({
       hass: this._hass, registry: this._registry,
@@ -275,6 +299,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     this._text("error-text", this._error);
     if (this._dialogType === "readings") this._paintReadings();
     if (this._dialogType === "sensor") this._paintSensorChoices();
+    this._checkPending();
   }
 
   _formatTarget(value) { return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ","); }
@@ -340,15 +365,17 @@ export class BrewtoolsPanelCard extends HTMLElement {
   _paintStatus() {
     const fresh = this._fresh();
     const online = boolState(this._state("online")) === true && fresh;
-    const remote = boolState(this._state("remote_control_enabled")) === true;
+    const remote = boolState(this._state("remote_control_enabled"));
     const window = this._state("operating_state")?.attributes?.current_window;
     let message = this._config.name || "B150 PRO";
     let warning = false;
     if (this._preview) message = "Aperçu de la carte · commandes inactives";
     else if (this._pending) message = controlLabels[this._pending.role] + " · confirmation du B150…";
+    else if (this._inFlight) { message = "Commande toujours en cours · vérifie l’état du B150"; warning = true; }
     else if (!this._connected()) { message = "Connexion à Home Assistant interrompue"; warning = true; }
     else if (!online) { message = fresh ? "B150 hors ligne · commandes indisponibles" : "Données périmées · commandes indisponibles"; warning = true; }
-    else if (!remote) { message += " · contrôle distant désactivé sur la cuve"; warning = true; }
+    else if (remote === false) { message = "Commande distante désactivée · à réactiver sur le B150"; warning = true; }
+    else if (remote !== true) { message = "Autorisation de commande distante indisponible"; warning = true; }
     else if (window != null && window !== 2) { message += " · ouvrir le mode manuel sur la cuve"; warning = true; }
     else if (!this._can("pump") && !this._can("heater")) { message += " · surveillance"; warning = true; }
     else message += " · mode manuel";
@@ -361,6 +388,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
   }
 
   _action(action, button) {
+    if (this._pending) return;
     if (action === "cycle") { this._aux = (this._aux + 1) % 3; this._refresh(); }
     else if (action === "home") { this._aux = 0; this._closeDialog(); this._refresh(); }
     else if (action === "readings") this._openReadings(button);
@@ -377,7 +405,8 @@ export class BrewtoolsPanelCard extends HTMLElement {
   }
 
   async _send(role, value) {
-    if (this._pending || this._preview) return;
+    if (this._pending || this._inFlight || this._preview) return;
+    let pending;
     try {
       if (!this._fresh()) throw Object.assign(new Error("Données périmées : vérifie la connexion du B150."), {code: "control_unavailable"});
       const call = buildServiceCall(role, value, this._hass?.states || {}, this._mapping || {});
@@ -385,21 +414,127 @@ export class BrewtoolsPanelCard extends HTMLElement {
         this._closeDialog();
         return;
       }
-      this._pending = {role, value};
+      const keys = new Set([role, ...(readbackRoles[role] || []), "last_seen", "online"]);
+      pending = {
+        role, value, serviceSucceeded: false,
+        deviceId: this._resolved?.selected,
+        mapping: Object.fromEntries([...keys].map(key => [key, this._mapping[key]])),
+        before: this._readback(role),
+        lastSeen: Date.parse(this._state("last_seen")?.state),
+        focusTarget: this._dialogType ? this._opener : this.shadowRoot.activeElement,
+        timer: null, frame: null,
+      };
+      pending.alreadyDisplayed = this._readbackMatches(role, pending.before, value);
+      this._pending = pending;
+      this._inFlight = pending;
       this._error = "";
-      this._closeDialog();
+      this._closeDialog(false);
       this._refresh();
+      this._el("loading-overlay").focus({preventScroll: true});
+      this._armPending(pending, COMMAND_TIMEOUT_MS,
+        "La commande n’a pas été confirmée à temps. Vérifie l’état du B150 avant toute nouvelle action. Aucune commande n’a été renvoyée.");
       await this._hass.callService(call.domain, call.service, call.data);
+      if (this._pending === pending) {
+        pending.serviceSucceeded = true;
+        this._armPending(pending, STATE_SYNC_TIMEOUT_MS,
+          "Le B150 a confirmé la commande, mais son état actualisé n’est pas encore affiché. Vérifie la connexion à Home Assistant. Aucune commande n’a été renvoyée.");
+      }
     } catch (error) {
-      this._error = errors[error?.code] || error?.message || "La commande n’a pas pu être confirmée. Vérifie l’état de la cuve.";
+      const message = errors[error?.code] || error?.message || "La commande n’a pas pu être confirmée. Vérifie l’état de la cuve.";
+      if (pending) this._finishPending(pending, message);
+      else this._error = message;
     } finally {
-      this._pending = null;
-      this._draft = {};
+      if (pending && this._inFlight === pending) this._inFlight = null;
       this._refresh();
     }
   }
 
+  _readback(role) {
+    if (!this._fresh()) return null;
+    if (role === "heater" || role === "pump") return boolState(this._state(role + "_active"));
+    if (role === "heater_percentage" || role === "pump_percentage") return stateNumber(this._state(role + "_reading"));
+    if (role === "target_temperature") return this._temperature("target_temperature_reading") ?? this._temperature(role);
+    if (role === "heater_mode") return this._mode();
+    if (role === "active_temperature_sensor") return this._regulationSource();
+    return null;
+  }
+
+  _readbackMatches(role, actual, desired) {
+    if (actual === null || actual === undefined) return false;
+    // Match the displayed 0.1°C value, including HA's rounding of Fahrenheit states.
+    if (role === "target_temperature") return Number.isFinite(actual) && actual.toFixed(1) === desired.toFixed(1);
+    return actual === desired;
+  }
+
+  _canConfirm(pending) {
+    if (!pending.serviceSucceeded || !this._fresh() || this._resolved?.selected !== pending.deviceId) return false;
+    if (Object.entries(pending.mapping).some(([role, id]) => this._mapping?.[role] !== id)) return false;
+    if (this._mapping?.online && boolState(this._state("online")) !== true) return false;
+    const actual = this._readback(pending.role);
+    if (!this._readbackMatches(pending.role, actual, pending.value)) return false;
+    // A successful backend pre-read may be a no-op; HA then emits no state change.
+    if (pending.alreadyDisplayed) return true;
+    if (Number.isFinite(pending.lastSeen)) {
+      const received = Date.parse(this._state("last_seen")?.state);
+      return Number.isFinite(received) && received > pending.lastSeen;
+    }
+    // Without a telemetry timestamp, only the relevant displayed value can confirm.
+    return actual !== pending.before;
+  }
+
+  _armPending(pending, milliseconds, message) {
+    clearTimeout(pending.timer);
+    pending.timer = setTimeout(() => this._finishPending(pending, message), milliseconds);
+  }
+
+  _checkPending() {
+    const pending = this._pending;
+    if (!pending) return;
+    if (!this._connected()) {
+      this._finishPending(pending, "Connexion à Home Assistant interrompue pendant la commande. Vérifie l’état du B150 avant toute nouvelle action.");
+      return;
+    }
+    if (!this._canConfirm(pending)) {
+      if (pending.frame !== null) cancelAnimationFrame(pending.frame);
+      pending.frame = null;
+      return;
+    }
+    if (pending.frame !== null) return;
+    // The new readback has been painted by _refresh; release on the next frame.
+    pending.frame = requestAnimationFrame(() => {
+      pending.frame = null;
+      if (this._pending === pending && this._canConfirm(pending)) this._finishPending(pending);
+    });
+  }
+
+  _finishPending(pending, message = "") {
+    if (this._pending !== pending) return;
+    clearTimeout(pending.timer);
+    if (pending.frame !== null) cancelAnimationFrame(pending.frame);
+    const restoreFocus = this.shadowRoot.activeElement === this._el("loading-overlay");
+    this._pending = null;
+    this._draft = {};
+    if (message) this._error = message;
+    this._refresh();
+    if (restoreFocus && this.isConnected) {
+      const target = pending.focusTarget;
+      if (target?.isConnected && !target.disabled && !target.closest("[inert]")) target.focus({preventScroll: true});
+      else this._el("cycle-button").focus({preventScroll: true});
+    }
+  }
+
+  _paintBusy() {
+    const busy = Boolean(this._pending);
+    this._el("loading-overlay").hidden = !busy;
+    for (const id of ["instrument", "status-bar", "error-bar"]) this._el(id).inert = busy;
+    this._el("instrument").setAttribute("aria-busy", String(busy));
+    if (busy) this._text("loading-detail", this._pending.serviceSucceeded
+      ? "Confirmation reçue · actualisation de l’écran…"
+      : controlLabels[this._pending.role] + " · envoi et confirmation…");
+  }
+
   _openDialog(type, className, body, opener) {
+    if (this._pending) return;
     this._dialogType = type;
     this._opener = opener || this.shadowRoot.activeElement;
     const dialog = this._el("dialog");
@@ -409,12 +544,12 @@ export class BrewtoolsPanelCard extends HTMLElement {
     dialog.querySelector(".close-dialog")?.addEventListener("click", () => this._closeDialog());
     requestAnimationFrame(() => (dialog.querySelector("input,button:not(.close-dialog)") || dialog).focus());
   }
-  _closeDialog() {
+  _closeDialog(restoreFocus = true) {
     if (!this._built) return;
     this._el("overlay").hidden = true;
     this._dialogType = null;
     this._padRole = null;
-    this._opener?.focus?.();
+    if (restoreFocus) this._opener?.focus?.();
   }
   _heading(title) {
     return '<div class="dialog-heading"><span id="dialog-title">' + title + '</span><button class="close-dialog" aria-label="Fermer">×</button></div>';
@@ -459,6 +594,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
   }
 
   _submitPad() {
+    if (this._pending || this._inFlight) return;
     const input = this._el("keypad-input");
     const role = this._padRole;
     const raw = input.value.trim().replace(",", ".");
@@ -510,7 +646,7 @@ export class BrewtoolsPanelCard extends HTMLElement {
     const cells = [["tank_temperature", "CUVE"], ["pump_temperature", "POMPE"], ["return_temperature", "RETOUR"], ["mash_temperature", "EMPÂTAGE"]];
     const body = this._heading("TEMPÉRATURES & ÉTAT") + '<div class="info-grid">'
       + cells.map(([role, label]) => '<div class="info-cell"><div class="info-label">' + label + '</div><div class="info-value" id="info-' + role + '">—</div></div>').join("")
-      + '</div><div class="info-note" id="info-source"></div><div class="info-note" id="info-firmware"></div>'
+      + '</div><div class="info-note" id="info-source"></div><div class="info-note" id="info-firmware"></div><div class="info-note" id="info-remote"></div>'
       + '<div class="info-note">La minuterie se règle sur la cuve. Les pourcentages indiquent les réglages, pas une mesure électrique ni un débit.</div>';
     this._openDialog("readings", "menu", body, opener);
     this._paintReadings();
@@ -524,9 +660,17 @@ export class BrewtoolsPanelCard extends HTMLElement {
     this._text("info-source", source === "tank" ? "Sonde de régulation : cuve." : source === "pump" ? "Sonde de régulation : pompe." : "Sonde de régulation non indiquée par le Cloud.");
     const firmware = this._state("firmware");
     this._text("info-firmware", isAvailable(firmware) ? "Version logicielle " + firmware.state : "Version logicielle indisponible");
+    const remote = boolState(this._state("remote_control_enabled"));
+    this._text("info-remote", remote === true ? "Commande distante activée sur le B150." : remote === false
+      ? "Commande distante désactivée : réactive-la sur le B150."
+      : "État de la commande distante indisponible.");
   }
 
   _keyDown(event) {
+    if (this._pending) {
+      if (event.key !== "Tab") { event.preventDefault(); event.stopPropagation(); }
+      return;
+    }
     if (this._el("overlay")?.hidden !== false) return;
     if (event.key === "Escape") { event.preventDefault(); this._closeDialog(); return; }
     if (event.key === "Enter" && this._dialogType === "keypad" && event.target.tagName === "INPUT") {

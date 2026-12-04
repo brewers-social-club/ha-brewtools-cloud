@@ -2,7 +2,7 @@
 
 ## Périmètre et niveau de validation
 
-Ce document décrit l’interface utilisée par la version **0.2.2** de l’intégration. Les observations datent du **4 décembre 2026** et concernent le tableau de bord d’un **B150 Pro, firmware V2.2.1**.
+Ce document décrit l’interface utilisée par la version **0.2.3** de l’intégration. Les observations datent du **4 décembre 2026** et concernent le tableau de bord d’un **B150 Pro, firmware V2.2.1**.
 
 Il s’agit du protocole interne de l’application web Brewtools Cloud, avec une session Laravel et des composants Livewire. **Ce document n’est pas une spécification publiée par Brewtools.** La prise en charge est volontairement limitée aux éléments observés dans cette interface.
 
@@ -117,7 +117,7 @@ Les valeurs manquantes, non numériques ou non finies ne deviennent jamais zéro
 
 Une commande doit satisfaire simultanément les conditions suivantes :
 
-| Condition | Règle de la version 0.2.2 |
+| Condition | Règle de la version 0.2.3 |
 | --- | --- |
 | Option HA | `enable_control` activée ; valeur initiale vraie. |
 | Lecture Cloud | Dernière mise à jour réussie. |
@@ -130,6 +130,8 @@ Une commande doit satisfaire simultanément les conditions suivantes :
 | Sélection de sonde | En plus, source actuelle identifiée dans le DOM et corroborée par les deux champs de télémétrie. |
 
 Ces règles existent dans les entités et sont recontrôlées à partir d’un état relu immédiatement avant l’écriture. L’intégration ne commande pas l’activation ou la prolongation de l’autorisation distante et ne restaure aucune sortie après un redémarrage.
+
+La lecture du DOM authentifié et de l’inventaire des champs du snapshot confirme seulement `isRemoteControlActivated` pour l’autorisation distante. Aucune échéance, durée restante ni action de renouvellement n’a été identifiée dans cette interface. La limite de 48 heures rapportée sur le B150 ne permet donc pas de déduire une échéance depuis le démarrage de Home Assistant. `lastDataReceivedAt` et les champs de minuterie de brassage ne décrivent pas cette session. Le [guide d’autorisation](REMOTE_CONTROL.md) propose une notification optionnelle sur l’état réel du capteur binaire.
 
 ## Méthodes de commande observées
 
@@ -182,6 +184,12 @@ Le POST utilise le type JSON, le CSRF de la page et l’en-tête `X-Livewire`. L
 Un HTTP 200 ou la simple modification du snapshot de réponse ne suffit donc pas à valider le matériel. L’état HA n’est publié comme réussi qu’après cette confirmation. Une incertitude remonte à Home Assistant et provoque une nouvelle lecture, **sans renvoyer la commande**.
 
 Pour un changement de sonde réellement envoyé, la confirmation exige en plus que la source DOM corresponde au choix demandé, que les deux entiers de sonde soient corroborés et que cet identifiant diffère de celui relevé avant l’envoi. Une pastille cible accompagnée d’anciens identifiants ne suffit pas, même si une autre télémétrie fait avancer l’horodatage.
+
+### Attente de l’affichage dans le panneau
+
+Le service d’entité attend la confirmation du client, puis le coordinateur publie l’état vérifié. La réponse du service et les mises à jour reçues par la carte peuvent néanmoins être traitées dans un ordre différent. Le panneau conserve donc son masque de chargement jusqu’au succès du service **et** au rendu d’un retour conforme. Pour une modification réelle, une progression de la dernière réception est également attendue lorsque cet horodatage est disponible.
+
+Cette attente d’interface est bornée et ne constitue pas un nouvel envoi. Un délai dépassé est présenté comme une confirmation manquante, jamais comme un succès. Si le service reste en cours après la borne d’interface, de nouvelles commandes restent bloquées jusqu’à sa fin. Les erreurs ne provoquent aucun renvoi automatique.
 
 Un délai dépassé peut laisser une commande appliquée mais non confirmée. L’intégration ne promet pas d’annuler une telle commande : elle indique l’incertitude pour permettre à l’utilisateur de vérifier l’état réel.
 

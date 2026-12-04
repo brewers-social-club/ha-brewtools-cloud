@@ -4,7 +4,7 @@
 [![Tests](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml/badge.svg)](https://github.com/brewers-social-club/ha-brewtools-cloud/actions/workflows/tests.yml)
 [![Licence MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Version 0.2.2 — intégration communautaire expérimentale pour le Brewtools B150 Pro.**
+**Version 0.2.3 — intégration communautaire expérimentale pour le Brewtools B150 Pro.**
 
 Projet open source de [Brewers Social Club](https://github.com/brewers-social-club), sous [licence MIT](LICENSE).
 
@@ -97,6 +97,10 @@ Lorsqu’un seul B150 est configuré, la carte retrouve ses entités automatique
 Le [guide du tableau de bord](docs/DASHBOARD.md) décrit les commandes, les options et l’installation. Une [vue complète prête à copier](dashboards/brewtools.yaml) affiche le panneau sur toute la largeur. Pour essayer l’interface, téléchargez la [démo autonome](docs/preview/brewtools-panel-demo.html), puis ouvrez le fichier HTML dans votre navigateur : toutes ses données et commandes sont simulées.
 
 Depuis la version **0.2.2**, cliquez sur le libellé **CUVE / POMPE** au-dessus de la grande température pour choisir la **sonde de régulation** : **Cuve (Tank)** ou **Pompe (Pump)**. Ce choix est transmis au B150 pour la température comparée à sa consigne en régulation Auto ou Empâtage. L’état affiché suit le retour de l’appareil. L’option de carte `primary_sensor` reste une préférence d’affichage indépendante.
+
+Depuis la version **0.2.3**, un indicateur de chargement au centre du panneau bloque ses interactions pendant une commande. Il attend le succès du service et l’affichage du retour confirmé avant de disparaître. Les données se mettent à jour dans Home Assistant ; aucun rechargement complet du navigateur n’est nécessaire. Une attente trop longue ou une erreur est signalée sans répéter la commande.
+
+Le [guide de l’autorisation distante](docs/REMOTE_CONTROL.md) explique le renouvellement sur le B150 et propose une automatisation optionnelle pour afficher une notification Home Assistant lorsque l’autorisation est désactivée. Le Cloud observé ne fournit pas d’échéance exploitable ni de méthode vérifiée de prolongation distante.
 
 ## Première utilisation
 

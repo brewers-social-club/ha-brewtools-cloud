@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_when_setup
 from homeassistant.util.hass_dict import HassKey
 
-CARD_VERSION = "0.2.2"
+CARD_VERSION = "0.2.3"
 FRONTEND_PATH = Path(__file__).parent / "frontend"
 FRONTEND_URL = "/brewtools_cloud"
 CARD_PATH = FRONTEND_PATH / "brewtools-panel-card.js"

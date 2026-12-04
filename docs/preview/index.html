@@ -70,7 +70,7 @@ const hass = {
   callWS:async () => Object.values(entities),
   callService:async (domain,service,data) => {
     calls.push({domain,service,data:{...data}});
-    await new Promise(resolve=>setTimeout(resolve,300));
+    await new Promise(resolve=>setTimeout(resolve,900));
     if (rejectNext) { rejectNext=false; throw new Error("La cuve n’a pas confirmé la commande. Vérifie son état avant de réessayer."); }
     const role=Object.keys(map).find(key=>map[key]===data.entity_id);
     if (domain==="number") {

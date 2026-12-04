@@ -6,7 +6,7 @@ button{color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipu
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e8ba57;outline-offset:3px}
 button:disabled{cursor:not-allowed}
 [hidden]{display:none!important}
-ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a1b1e;box-shadow:0 12px 40px #0005}
+ha-card{display:block;position:relative;overflow:hidden;border:0;border-radius:12px;background:#1a1b1e;box-shadow:0 12px 40px #0005}
 .instrument{container-type:inline-size;width:100%;position:relative;overflow:hidden;isolation:isolate;aspect-ratio:5/3;background:radial-gradient(ellipse at 65% 70%,#50515366,transparent 70%),repeating-linear-gradient(0deg,#ffffff06 0,#ffffff06 1px,#00000008 1px,#00000008 2px,#ffffff02 2px,#ffffff02 4px),linear-gradient(105deg,#17191a 0%,#2d2e30 35%,#2a2a2d 63%,#212224 100%);font-family:var(--bt-font);font-weight:600;user-select:none;-webkit-user-select:none}
 .instrument:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,#0003 100%);z-index:0}
 .instrument button{border:0;background:none;padding:0;cursor:pointer}
@@ -112,7 +112,12 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
 .info-note{font:12px/1.5 system-ui,sans-serif;color:#bdc6ce;margin:1cqw 0}
 .local-button{border:1px solid #606b75;background:#343d46;color:#d4e5ef;border-radius:4px;padding:10px 12px;font:13px/1.25 system-ui,sans-serif;cursor:pointer}
 .local-button.blue{background:#0d658e;border-color:#2198cf;color:white}
+.loading-overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:#060b12b8;backdrop-filter:blur(2px);cursor:wait;outline:0}
+.loading-panel{display:grid;justify-items:center;gap:14px;width:min(420px,86%);padding:30px 28px;border:1px solid #337187;border-radius:16px;background:linear-gradient(145deg,#172932f5,#131b24f5);box-shadow:0 18px 60px #0008;text-align:center;font:14px/1.5 system-ui,sans-serif;color:#d0dde6}
+.loading-panel strong{font:600 36px/1.05 var(--bt-font);color:#f5f7f5}
+.loading-panel small{font-size:12px;color:#8da8b9}
+.loading-spinner{display:block;width:60px;height:60px;border:4px solid #36b9e326;border-top-color:var(--bt-blue);border-right-color:#8ddfff;border-radius:50%;animation:spin .85s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:500px){ha-card{border-radius:7px}.status-bar{font-size:11px;padding:8px 10px;gap:6px}.status-right{display:none}.side-button{border-width:1px!important}.toggle{border-width:1px!important}.menu{width:86%}.menu .dialog-heading{font-size:5cqw;min-height:8cqw}.menu-choice{font-size:6cqw}.info-label{font-size:9px}.info-note{font-size:10px}.close-dialog{min-width:22px;min-height:22px;font-size:19px;top:0;right:0}.keypad{width:48%}.keys{grid-template-rows:repeat(4,9.3cqw)}.keypad .dialog-heading{font-size:4cqw;min-height:5.5cqw}.keypad-input{height:9cqw}.key{font-size:5.6cqw}}
+@media(max-width:500px){ha-card{border-radius:7px}.status-bar{font-size:11px;padding:8px 10px;gap:6px}.status-right{display:none}.side-button{border-width:1px!important}.toggle{border-width:1px!important}.menu{width:86%}.menu .dialog-heading{font-size:5cqw;min-height:8cqw}.menu-choice{font-size:6cqw}.info-label{font-size:9px}.info-note{font-size:10px}.close-dialog{min-width:22px;min-height:22px;font-size:19px;top:0;right:0}.keypad{width:48%}.keys{grid-template-rows:repeat(4,9.3cqw)}.keypad .dialog-heading{font-size:4cqw;min-height:5.5cqw}.keypad-input{height:9cqw}.key{font-size:5.6cqw}.loading-panel{gap:8px;padding:14px 18px;font-size:11px;border-radius:10px}.loading-panel strong{font-size:25px}.loading-panel small{font-size:10px}.loading-spinner{width:34px;height:34px;border-width:3px}}
 `;

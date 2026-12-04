@@ -1,0 +1,80 @@
+blueprint:
+  name: "Brewtools — autorisation distante à renouveler"
+  description: >-
+    Affiche une notification dans Home Assistant si le capteur
+    « Contrôle à distance autorisé » du Brewtools reste désactivé pendant
+    30 secondes. Vérifie aussi l'état au démarrage et après une reconnexion.
+    Efface cette notification lorsque l'autorisation revient. Les états
+    inconnu et indisponible ne déclenchent pas d'alerte.
+    Aucune commande n'est envoyée à la cuve ; le renouvellement reste manuel.
+  domain: automation
+  author: Brewers Social Club
+  source_url: https://github.com/brewers-social-club/ha-brewtools-cloud/blob/main/blueprints/automation/brewtools_remote_control.yaml
+  homeassistant:
+    min_version: "2026.10.4"
+  input:
+    remote_control_entity:
+      name: Contrôle à distance autorisé
+      description: >-
+        Sélectionnez le capteur binaire « Contrôle à distance autorisé »
+        de votre cuve, fourni par l'intégration Brewtools Cloud.
+        Vérifiez le nom du capteur : connexion, chauffe, pompe et minuteur
+        décrivent d'autres états.
+      selector:
+        entity:
+          filter:
+            - integration: brewtools_cloud
+              domain: binary_sensor
+          multiple: false
+
+variables:
+  remote_entity: !input remote_control_entity
+  notification_key: >-
+    {{ 'brewtools_remote_control_' ~ (remote_entity | replace('.', '_')) }}
+
+triggers:
+  - trigger: state
+    entity_id: !input remote_control_entity
+    # Tous les changements d'état, y compris unknown/unavailable, mais aucun
+    # changement d'attribut seul : le délai doit pouvoir aboutir entre deux polls.
+    to: null
+  - trigger: homeassistant
+    event: start
+
+actions:
+  - choose:
+      - conditions:
+          - condition: state
+            entity_id: !input remote_control_entity
+            state: "on"
+        sequence:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: "{{ notification_key }}"
+      - conditions:
+          - condition: state
+            entity_id: !input remote_control_entity
+            state: "off"
+        sequence:
+          - delay:
+              seconds: 30
+          - condition: state
+            entity_id: !input remote_control_entity
+            state: "off"
+          - action: persistent_notification.create
+            data:
+              notification_id: "{{ notification_key }}"
+              title: "Brewtools : commande distante désactivée"
+              message: >-
+                {{ state_attr(remote_entity, 'friendly_name') or remote_entity }}
+                a signalé une autorisation distante désactivée pendant au moins
+                30 secondes. Elle peut avoir expiré ou avoir été désactivée.
+                Pour reprendre le pilotage, vérifiez l'autorisation de commande
+                à distance sur votre Brewtools et réactivez-la si nécessaire.
+                Cette notification disparaîtra dès que Home Assistant recevra
+                de nouveau l'état autorisé. Aucun ordre n'a été envoyé à la cuve.
+
+# Un nouvel état annule toute attente en cours. Si l'état devient inconnu ou
+# indisponible, aucune branche ne crée ni n'efface de notification.
+mode: restart
+max_exceeded: silent

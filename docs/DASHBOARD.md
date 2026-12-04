@@ -12,7 +12,7 @@ Pour essayer l’interface, téléchargez la [démo autonome](preview/brewtools-
 
 ## Installation rapide
 
-1. Installez ou mettez à jour l’intégration **Brewtools Cloud** vers la version **0.2.2** ou suivante pour disposer du choix de sonde de régulation.
+1. Installez ou mettez à jour l’intégration **Brewtools Cloud** vers la version **0.2.3** ou suivante pour disposer du choix de sonde et du chargement bloquant pendant les commandes.
 2. **Redémarrez Home Assistant**, puis actualisez la page de votre navigateur.
 3. Configurez votre compte et votre B150 dans **Paramètres → Appareils et services → Brewtools Cloud**, si ce n’est pas déjà fait.
 4. Ouvrez votre tableau de bord en modification, choisissez **Ajouter une carte**, puis cherchez **Brewtools**.
@@ -30,7 +30,7 @@ Si votre configuration utilise déjà `lovelace: resource_mode: yaml`, ajoutez c
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /brewtools_cloud/brewtools-panel-card.js?v=0.2.2
+    - url: /brewtools_cloud/brewtools-panel-card.js?v=0.2.3
       type: module
 ```
 
@@ -80,6 +80,24 @@ Dans un tableau de bord existant, ajoutez uniquement la vue à sa liste `views` 
 Un pourcentage de chauffe ou de pompe représente le **réglage** reçu du Cloud. L’état marche/arrêt de la sortie est indiqué séparément. Un réglage peut donc rester affiché alors que la sortie est arrêtée.
 
 Le contrôle distant doit être autorisé sur le B150 et la cuve doit afficher son écran de fonctionnement manuel. Les données doivent également être récentes. La carte s’appuie sur les conditions de disponibilité de l’intégration ; une commande indisponible ne peut pas être exécutée depuis le panneau.
+
+## Attente pendant une commande
+
+Lorsqu’une commande est envoyée, un voile avec un indicateur de chargement apparaît au centre du panneau. Ses commandes et sa navigation sont bloquées, y compris au clavier, jusqu’à ce que le service ait réussi et que le retour d’état correspondant soit affiché. Les autres pages de Home Assistant restent utilisables.
+
+La mise à jour se fait automatiquement : il n’est pas nécessaire de recharger la page. Ouvrir un menu, consulter les températures ou choisir la sonde déjà active ne déclenche pas ce chargement.
+
+Si le service renvoie une erreur ou si son retour tarde trop, le panneau l’explique et ne renvoie pas la commande. Si un appel reste en cours après le délai d’attente, les nouveaux envois restent bloqués jusqu’à sa fin, même lorsque la navigation du panneau est rendue disponible.
+
+![Indicateur de chargement pendant une commande Brewtools](images/brewtools-panel-loading-desktop.png)
+
+*Rendu de la carte avec des données et commandes simulées.*
+
+## Autorisation de commande distante
+
+L’état **Contrôle à distance autorisé** provient du B150. Lorsqu’il est désactivé, le panneau indique qu’il faut le réactiver sur le B150 et bloque les nouvelles commandes. Les lectures continuent tant que le Cloud fournit des données récentes.
+
+Le [guide de l’autorisation distante](REMOTE_CONTROL.md) décrit les limites actuellement observées et l’import d’une automatisation optionnelle de notification. Aucun compte à rebours de 48 heures n’est calculé à partir du démarrage de Home Assistant : le début et la durée de la session distante ne sont pas connus de l’intégration.
 
 ## Choisir Tank ou Pump pour la consigne
 

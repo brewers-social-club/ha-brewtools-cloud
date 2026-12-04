@@ -441,7 +441,7 @@ button{color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipu
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e8ba57;outline-offset:3px}
 button:disabled{cursor:not-allowed}
 [hidden]{display:none!important}
-ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a1b1e;box-shadow:0 12px 40px #0005}
+ha-card{display:block;position:relative;overflow:hidden;border:0;border-radius:12px;background:#1a1b1e;box-shadow:0 12px 40px #0005}
 .instrument{container-type:inline-size;width:100%;position:relative;overflow:hidden;isolation:isolate;aspect-ratio:5/3;background:radial-gradient(ellipse at 65% 70%,#50515366,transparent 70%),repeating-linear-gradient(0deg,#ffffff06 0,#ffffff06 1px,#00000008 1px,#00000008 2px,#ffffff02 2px,#ffffff02 4px),linear-gradient(105deg,#17191a 0%,#2d2e30 35%,#2a2a2d 63%,#212224 100%);font-family:var(--bt-font);font-weight:600;user-select:none;-webkit-user-select:none}
 .instrument:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,#0003 100%);z-index:0}
 .instrument button{border:0;background:none;padding:0;cursor:pointer}
@@ -547,9 +547,14 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
 .info-note{font:12px/1.5 system-ui,sans-serif;color:#bdc6ce;margin:1cqw 0}
 .local-button{border:1px solid #606b75;background:#343d46;color:#d4e5ef;border-radius:4px;padding:10px 12px;font:13px/1.25 system-ui,sans-serif;cursor:pointer}
 .local-button.blue{background:#0d658e;border-color:#2198cf;color:white}
+.loading-overlay{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:#060b12b8;backdrop-filter:blur(2px);cursor:wait;outline:0}
+.loading-panel{display:grid;justify-items:center;gap:14px;width:min(420px,86%);padding:30px 28px;border:1px solid #337187;border-radius:16px;background:linear-gradient(145deg,#172932f5,#131b24f5);box-shadow:0 18px 60px #0008;text-align:center;font:14px/1.5 system-ui,sans-serif;color:#d0dde6}
+.loading-panel strong{font:600 36px/1.05 var(--bt-font);color:#f5f7f5}
+.loading-panel small{font-size:12px;color:#8da8b9}
+.loading-spinner{display:block;width:60px;height:60px;border:4px solid #36b9e326;border-top-color:var(--bt-blue);border-right-color:#8ddfff;border-radius:50%;animation:spin .85s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:500px){ha-card{border-radius:7px}.status-bar{font-size:11px;padding:8px 10px;gap:6px}.status-right{display:none}.side-button{border-width:1px!important}.toggle{border-width:1px!important}.menu{width:86%}.menu .dialog-heading{font-size:5cqw;min-height:8cqw}.menu-choice{font-size:6cqw}.info-label{font-size:9px}.info-note{font-size:10px}.close-dialog{min-width:22px;min-height:22px;font-size:19px;top:0;right:0}.keypad{width:48%}.keys{grid-template-rows:repeat(4,9.3cqw)}.keypad .dialog-heading{font-size:4cqw;min-height:5.5cqw}.keypad-input{height:9cqw}.key{font-size:5.6cqw}}
+@media(max-width:500px){ha-card{border-radius:7px}.status-bar{font-size:11px;padding:8px 10px;gap:6px}.status-right{display:none}.side-button{border-width:1px!important}.toggle{border-width:1px!important}.menu{width:86%}.menu .dialog-heading{font-size:5cqw;min-height:8cqw}.menu-choice{font-size:6cqw}.info-label{font-size:9px}.info-note{font-size:10px}.close-dialog{min-width:22px;min-height:22px;font-size:19px;top:0;right:0}.keypad{width:48%}.keys{grid-template-rows:repeat(4,9.3cqw)}.keypad .dialog-heading{font-size:4cqw;min-height:5.5cqw}.keypad-input{height:9cqw}.key{font-size:5.6cqw}.loading-panel{gap:8px;padding:14px 18px;font-size:11px;border-radius:10px}.loading-panel strong{font-size:25px}.loading-panel small{font-size:10px}.loading-spinner{width:34px;height:34px;border-width:3px}}
 `;
 
 /**
@@ -558,7 +563,9 @@ ha-card{display:block;overflow:hidden;border:0;border-radius:12px;background:#1a
  * Device state and writes use Home Assistant's authenticated connection only.
  */
 
-const VERSION = "0.2.2";
+const VERSION = "0.2.3";
+const COMMAND_TIMEOUT_MS = 120000;
+const STATE_SYNC_TIMEOUT_MS = 15000;
 const FONT_URL = "data:font/woff;base64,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";
 if (typeof FontFace !== "undefined" && !Array.from(document.fonts).some(f => f.family === "Brewtools Panel")) {
   const face = new FontFace("Brewtools Panel", "url(" + JSON.stringify(FONT_URL) + ")", {weight: "600", display: "swap"});
@@ -578,7 +585,7 @@ const ICONS = {
 const LOGO = '<svg viewBox="0 0 108 84" aria-hidden="true"><path fill="currentColor" d="M36 0h36c22 0 33 11 33 25 0 9-5 16-12 20 9 4 15 11 15 20 0 13-11 19-30 19H0V33h27v18H18v15h58c8 0 12-3 12-8s-4-8-12-8H39V32h31c8 0 12-3 12-8 0-4-4-7-12-7H36z"/></svg>';
 
 const MARKUP = [
-  '<ha-card><div class="instrument">',
+  '<ha-card><div class="instrument" id="instrument" aria-busy="false">',
   '<div class="logo" title="Brewtools — panneau communautaire">' + LOGO + '</div>',
   '<section class="reading"><h2 class="caption">TEMPÉRATURE - <button class="source source-button" id="source-button" data-action="sensor" title="Choisir la sonde de régulation" disabled><span id="source-name">SONDE</span></button></h2>',
   '<button class="temperature-button" data-action="readings" title="Voir les températures"><span class="temperature"><span id="main-value">—</span><span class="unit">°C</span></span></button><span class="regulation-note" id="regulation-note" hidden></span></section>',
@@ -600,12 +607,20 @@ const MARKUP = [
   '<div class="setup-message" id="setup-message"><strong id="setup-title">BREWTOOLS B150 PRO</strong><span id="setup-detail">Connexion à Home Assistant…</span><select id="device-choice" aria-label="Choisir le B150" hidden></select></div>',
   '<div class="overlay" id="overlay" hidden><div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"></div></div>',
   '</div><div class="status-bar" id="status-bar"><div class="status-main"><span class="status-dot" id="status-dot"></span><span class="status-text" id="status-text">Connexion…</span></div><span class="status-right" id="status-right"></span></div>',
-  '<div class="error-bar" id="error-bar" role="alert" hidden><span id="error-text"></span><button data-action="dismiss-error" aria-label="Fermer le message">×</button></div></ha-card>',
+  '<div class="error-bar" id="error-bar" role="alert" hidden><span id="error-text"></span><button data-action="dismiss-error" aria-label="Fermer le message">×</button></div>',
+  '<div class="loading-overlay" id="loading-overlay" role="status" aria-live="polite" aria-atomic="true" aria-labelledby="loading-title" aria-describedby="loading-detail" tabindex="-1" hidden><div class="loading-panel"><span class="loading-spinner" aria-hidden="true"></span><strong id="loading-title">Mise à jour du B150</strong><span id="loading-detail">Envoi de la commande…</span><small>Le panneau se réactive après réception de l’état confirmé.</small></div></div></ha-card>',
 ].join("");
 
 const labels = {auto: "AUTO", mash: "EMPÂTAGE", manual: "MANUEL"};
 const sensorLabels = {tank: "Cuve (Tank)", pump: "Pompe (Pump)"};
 const controlLabels = {heater: "Chauffe", pump: "Pompe", heater_percentage: "Puissance de chauffe", pump_percentage: "Vitesse de pompe", target_temperature: "Température cible", heater_mode: "Régulation", active_temperature_sensor: "Sonde de régulation"};
+const readbackRoles = {
+  heater: ["heater_active"], pump: ["pump_active"],
+  heater_percentage: ["heater_percentage_reading"], pump_percentage: ["pump_percentage_reading"],
+  target_temperature: ["target_temperature_reading", "target_temperature"],
+  heater_mode: ["heater_mode", "operating_state"],
+  active_temperature_sensor: ["active_temperature_sensor", "operating_state"],
+};
 const errors = {
   control_unavailable: "Commande indisponible. Vérifie le contrôle distant et le mode manuel du B150.",
   missing_control: "Cette commande n’a pas été trouvée pour le B150 sélectionné.",
@@ -624,6 +639,7 @@ class BrewtoolsPanelCard extends HTMLElement {
     this._registry = null;
     this._registryRequested = false;
     this._pending = null;
+    this._inFlight = null;
     this._preview = false;
     this._error = "";
   }
@@ -657,6 +673,7 @@ class BrewtoolsPanelCard extends HTMLElement {
   disconnectedCallback() {
     clearInterval(this._clock);
     this._clock = null;
+    if (this._pending) this._finishPending(this._pending, "Le suivi de la commande a été interrompu. Vérifie l’état du B150 avant toute nouvelle action.");
   }
 
   static getConfigElement() { return document.createElement("brewtools-panel-card-editor"); }
@@ -673,12 +690,20 @@ class BrewtoolsPanelCard extends HTMLElement {
     const container = document.createElement("div");
     container.innerHTML = MARKUP;
     this.shadowRoot.append(...container.childNodes);
+    for (const type of ["click", "input", "change", "pointerdown"]) {
+      this.shadowRoot.addEventListener(type, event => {
+        if (!this._pending) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }, {capture: true});
+    }
     this.shadowRoot.addEventListener("click", event => {
       const button = event.target.closest("button[data-action]");
       if (button && !button.disabled) this._action(button.dataset.action, button);
     });
     this.shadowRoot.addEventListener("keydown", event => this._keyDown(event));
     this._el("device-choice").addEventListener("change", event => {
+      if (this._pending) return;
       this._selectedDevice = event.target.value || null;
       this._refresh();
     });
@@ -749,14 +774,17 @@ class BrewtoolsPanelCard extends HTMLElement {
     return this._regulationSource();
   }
   _can(role, requestedValue) {
-    if (!this._hass || !this._mapping || this._pending || this._preview || !this._fresh()) return false;
+    if (!this._hass || !this._mapping || this._pending || this._inFlight || this._preview || !this._fresh()) return false;
     const state = this._state(role);
     let value;
     if (requestedValue !== undefined) value = requestedValue;
     else if (role === "heater" || role === "pump") value = true;
     else if (role === "heater_mode") value = this._mode() || "auto";
     else if (role === "active_temperature_sensor") value = state?.state;
-    else if (role === "target_temperature") value = this._temperature(role) ?? 68;
+    else if (role === "target_temperature") {
+      const current = this._temperature(role);
+      value = current === null ? 68 : Number(current.toFixed(1));
+    }
     else value = stateNumber(state) ?? 0;
     try {
       buildServiceCall(role, value, this._hass.states, this._mapping);
@@ -767,6 +795,7 @@ class BrewtoolsPanelCard extends HTMLElement {
   _refresh() {
     if (!this._built || !this._config) return;
     this._el("status-bar").hidden = !this._config.show_status;
+    this._paintBusy();
     if (!this._hass) return;
     const resolved = resolveEntities({
       hass: this._hass, registry: this._registry,
@@ -824,6 +853,7 @@ class BrewtoolsPanelCard extends HTMLElement {
     this._text("error-text", this._error);
     if (this._dialogType === "readings") this._paintReadings();
     if (this._dialogType === "sensor") this._paintSensorChoices();
+    this._checkPending();
   }
 
   _formatTarget(value) { return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ","); }
@@ -889,15 +919,17 @@ class BrewtoolsPanelCard extends HTMLElement {
   _paintStatus() {
     const fresh = this._fresh();
     const online = boolState(this._state("online")) === true && fresh;
-    const remote = boolState(this._state("remote_control_enabled")) === true;
+    const remote = boolState(this._state("remote_control_enabled"));
     const window = this._state("operating_state")?.attributes?.current_window;
     let message = this._config.name || "B150 PRO";
     let warning = false;
     if (this._preview) message = "Aperçu de la carte · commandes inactives";
     else if (this._pending) message = controlLabels[this._pending.role] + " · confirmation du B150…";
+    else if (this._inFlight) { message = "Commande toujours en cours · vérifie l’état du B150"; warning = true; }
     else if (!this._connected()) { message = "Connexion à Home Assistant interrompue"; warning = true; }
     else if (!online) { message = fresh ? "B150 hors ligne · commandes indisponibles" : "Données périmées · commandes indisponibles"; warning = true; }
-    else if (!remote) { message += " · contrôle distant désactivé sur la cuve"; warning = true; }
+    else if (remote === false) { message = "Commande distante désactivée · à réactiver sur le B150"; warning = true; }
+    else if (remote !== true) { message = "Autorisation de commande distante indisponible"; warning = true; }
     else if (window != null && window !== 2) { message += " · ouvrir le mode manuel sur la cuve"; warning = true; }
     else if (!this._can("pump") && !this._can("heater")) { message += " · surveillance"; warning = true; }
     else message += " · mode manuel";
@@ -910,6 +942,7 @@ class BrewtoolsPanelCard extends HTMLElement {
   }
 
   _action(action, button) {
+    if (this._pending) return;
     if (action === "cycle") { this._aux = (this._aux + 1) % 3; this._refresh(); }
     else if (action === "home") { this._aux = 0; this._closeDialog(); this._refresh(); }
     else if (action === "readings") this._openReadings(button);
@@ -926,7 +959,8 @@ class BrewtoolsPanelCard extends HTMLElement {
   }
 
   async _send(role, value) {
-    if (this._pending || this._preview) return;
+    if (this._pending || this._inFlight || this._preview) return;
+    let pending;
     try {
       if (!this._fresh()) throw Object.assign(new Error("Données périmées : vérifie la connexion du B150."), {code: "control_unavailable"});
       const call = buildServiceCall(role, value, this._hass?.states || {}, this._mapping || {});
@@ -934,21 +968,127 @@ class BrewtoolsPanelCard extends HTMLElement {
         this._closeDialog();
         return;
       }
-      this._pending = {role, value};
+      const keys = new Set([role, ...(readbackRoles[role] || []), "last_seen", "online"]);
+      pending = {
+        role, value, serviceSucceeded: false,
+        deviceId: this._resolved?.selected,
+        mapping: Object.fromEntries([...keys].map(key => [key, this._mapping[key]])),
+        before: this._readback(role),
+        lastSeen: Date.parse(this._state("last_seen")?.state),
+        focusTarget: this._dialogType ? this._opener : this.shadowRoot.activeElement,
+        timer: null, frame: null,
+      };
+      pending.alreadyDisplayed = this._readbackMatches(role, pending.before, value);
+      this._pending = pending;
+      this._inFlight = pending;
       this._error = "";
-      this._closeDialog();
+      this._closeDialog(false);
       this._refresh();
+      this._el("loading-overlay").focus({preventScroll: true});
+      this._armPending(pending, COMMAND_TIMEOUT_MS,
+        "La commande n’a pas été confirmée à temps. Vérifie l’état du B150 avant toute nouvelle action. Aucune commande n’a été renvoyée.");
       await this._hass.callService(call.domain, call.service, call.data);
+      if (this._pending === pending) {
+        pending.serviceSucceeded = true;
+        this._armPending(pending, STATE_SYNC_TIMEOUT_MS,
+          "Le B150 a confirmé la commande, mais son état actualisé n’est pas encore affiché. Vérifie la connexion à Home Assistant. Aucune commande n’a été renvoyée.");
+      }
     } catch (error) {
-      this._error = errors[error?.code] || error?.message || "La commande n’a pas pu être confirmée. Vérifie l’état de la cuve.";
+      const message = errors[error?.code] || error?.message || "La commande n’a pas pu être confirmée. Vérifie l’état de la cuve.";
+      if (pending) this._finishPending(pending, message);
+      else this._error = message;
     } finally {
-      this._pending = null;
-      this._draft = {};
+      if (pending && this._inFlight === pending) this._inFlight = null;
       this._refresh();
     }
   }
 
+  _readback(role) {
+    if (!this._fresh()) return null;
+    if (role === "heater" || role === "pump") return boolState(this._state(role + "_active"));
+    if (role === "heater_percentage" || role === "pump_percentage") return stateNumber(this._state(role + "_reading"));
+    if (role === "target_temperature") return this._temperature("target_temperature_reading") ?? this._temperature(role);
+    if (role === "heater_mode") return this._mode();
+    if (role === "active_temperature_sensor") return this._regulationSource();
+    return null;
+  }
+
+  _readbackMatches(role, actual, desired) {
+    if (actual === null || actual === undefined) return false;
+    // Match the displayed 0.1°C value, including HA's rounding of Fahrenheit states.
+    if (role === "target_temperature") return Number.isFinite(actual) && actual.toFixed(1) === desired.toFixed(1);
+    return actual === desired;
+  }
+
+  _canConfirm(pending) {
+    if (!pending.serviceSucceeded || !this._fresh() || this._resolved?.selected !== pending.deviceId) return false;
+    if (Object.entries(pending.mapping).some(([role, id]) => this._mapping?.[role] !== id)) return false;
+    if (this._mapping?.online && boolState(this._state("online")) !== true) return false;
+    const actual = this._readback(pending.role);
+    if (!this._readbackMatches(pending.role, actual, pending.value)) return false;
+    // A successful backend pre-read may be a no-op; HA then emits no state change.
+    if (pending.alreadyDisplayed) return true;
+    if (Number.isFinite(pending.lastSeen)) {
+      const received = Date.parse(this._state("last_seen")?.state);
+      return Number.isFinite(received) && received > pending.lastSeen;
+    }
+    // Without a telemetry timestamp, only the relevant displayed value can confirm.
+    return actual !== pending.before;
+  }
+
+  _armPending(pending, milliseconds, message) {
+    clearTimeout(pending.timer);
+    pending.timer = setTimeout(() => this._finishPending(pending, message), milliseconds);
+  }
+
+  _checkPending() {
+    const pending = this._pending;
+    if (!pending) return;
+    if (!this._connected()) {
+      this._finishPending(pending, "Connexion à Home Assistant interrompue pendant la commande. Vérifie l’état du B150 avant toute nouvelle action.");
+      return;
+    }
+    if (!this._canConfirm(pending)) {
+      if (pending.frame !== null) cancelAnimationFrame(pending.frame);
+      pending.frame = null;
+      return;
+    }
+    if (pending.frame !== null) return;
+    // The new readback has been painted by _refresh; release on the next frame.
+    pending.frame = requestAnimationFrame(() => {
+      pending.frame = null;
+      if (this._pending === pending && this._canConfirm(pending)) this._finishPending(pending);
+    });
+  }
+
+  _finishPending(pending, message = "") {
+    if (this._pending !== pending) return;
+    clearTimeout(pending.timer);
+    if (pending.frame !== null) cancelAnimationFrame(pending.frame);
+    const restoreFocus = this.shadowRoot.activeElement === this._el("loading-overlay");
+    this._pending = null;
+    this._draft = {};
+    if (message) this._error = message;
+    this._refresh();
+    if (restoreFocus && this.isConnected) {
+      const target = pending.focusTarget;
+      if (target?.isConnected && !target.disabled && !target.closest("[inert]")) target.focus({preventScroll: true});
+      else this._el("cycle-button").focus({preventScroll: true});
+    }
+  }
+
+  _paintBusy() {
+    const busy = Boolean(this._pending);
+    this._el("loading-overlay").hidden = !busy;
+    for (const id of ["instrument", "status-bar", "error-bar"]) this._el(id).inert = busy;
+    this._el("instrument").setAttribute("aria-busy", String(busy));
+    if (busy) this._text("loading-detail", this._pending.serviceSucceeded
+      ? "Confirmation reçue · actualisation de l’écran…"
+      : controlLabels[this._pending.role] + " · envoi et confirmation…");
+  }
+
   _openDialog(type, className, body, opener) {
+    if (this._pending) return;
     this._dialogType = type;
     this._opener = opener || this.shadowRoot.activeElement;
     const dialog = this._el("dialog");
@@ -958,12 +1098,12 @@ class BrewtoolsPanelCard extends HTMLElement {
     dialog.querySelector(".close-dialog")?.addEventListener("click", () => this._closeDialog());
     requestAnimationFrame(() => (dialog.querySelector("input,button:not(.close-dialog)") || dialog).focus());
   }
-  _closeDialog() {
+  _closeDialog(restoreFocus = true) {
     if (!this._built) return;
     this._el("overlay").hidden = true;
     this._dialogType = null;
     this._padRole = null;
-    this._opener?.focus?.();
+    if (restoreFocus) this._opener?.focus?.();
   }
   _heading(title) {
     return '<div class="dialog-heading"><span id="dialog-title">' + title + '</span><button class="close-dialog" aria-label="Fermer">×</button></div>';
@@ -1008,6 +1148,7 @@ class BrewtoolsPanelCard extends HTMLElement {
   }
 
   _submitPad() {
+    if (this._pending || this._inFlight) return;
     const input = this._el("keypad-input");
     const role = this._padRole;
     const raw = input.value.trim().replace(",", ".");
@@ -1059,7 +1200,7 @@ class BrewtoolsPanelCard extends HTMLElement {
     const cells = [["tank_temperature", "CUVE"], ["pump_temperature", "POMPE"], ["return_temperature", "RETOUR"], ["mash_temperature", "EMPÂTAGE"]];
     const body = this._heading("TEMPÉRATURES & ÉTAT") + '<div class="info-grid">'
       + cells.map(([role, label]) => '<div class="info-cell"><div class="info-label">' + label + '</div><div class="info-value" id="info-' + role + '">—</div></div>').join("")
-      + '</div><div class="info-note" id="info-source"></div><div class="info-note" id="info-firmware"></div>'
+      + '</div><div class="info-note" id="info-source"></div><div class="info-note" id="info-firmware"></div><div class="info-note" id="info-remote"></div>'
       + '<div class="info-note">La minuterie se règle sur la cuve. Les pourcentages indiquent les réglages, pas une mesure électrique ni un débit.</div>';
     this._openDialog("readings", "menu", body, opener);
     this._paintReadings();
@@ -1073,9 +1214,17 @@ class BrewtoolsPanelCard extends HTMLElement {
     this._text("info-source", source === "tank" ? "Sonde de régulation : cuve." : source === "pump" ? "Sonde de régulation : pompe." : "Sonde de régulation non indiquée par le Cloud.");
     const firmware = this._state("firmware");
     this._text("info-firmware", isAvailable(firmware) ? "Version logicielle " + firmware.state : "Version logicielle indisponible");
+    const remote = boolState(this._state("remote_control_enabled"));
+    this._text("info-remote", remote === true ? "Commande distante activée sur le B150." : remote === false
+      ? "Commande distante désactivée : réactive-la sur le B150."
+      : "État de la commande distante indisponible.");
   }
 
   _keyDown(event) {
+    if (this._pending) {
+      if (event.key !== "Tab") { event.preventDefault(); event.stopPropagation(); }
+      return;
+    }
     if (this._el("overlay")?.hidden !== false) return;
     if (event.key === "Escape") { event.preventDefault(); this._closeDialog(); return; }
     if (event.key === "Enter" && this._dialogType === "keypad" && event.target.tagName === "INPUT") {
@@ -1191,7 +1340,7 @@ const hass = {
   callWS:async () => Object.values(entities),
   callService:async (domain,service,data) => {
     calls.push({domain,service,data:{...data}});
-    await new Promise(resolve=>setTimeout(resolve,300));
+    await new Promise(resolve=>setTimeout(resolve,900));
     if (rejectNext) { rejectNext=false; throw new Error("La cuve n’a pas confirmé la commande. Vérifie son état avant de réessayer."); }
     const role=Object.keys(map).find(key=>map[key]===data.entity_id);
     if (domain==="number") {
